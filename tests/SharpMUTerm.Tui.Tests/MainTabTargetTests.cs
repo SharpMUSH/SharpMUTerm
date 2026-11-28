@@ -87,6 +87,20 @@ public class MainTabTargetTests
     }
 
     [Test]
+    public async Task OnAPromptLinkInACaptureBringsItsCharactersMainTabForward()
+    {
+        var (app, ann, bob) = await Scene(on: true);
+
+        app.OnLinkClicked(AnnPublic, LinkPayload.PromptScheme + "page Bob=hi");
+        await Assert.That(app.ArmedInputText).IsEqualTo("page Bob=hi");
+        await Assert.That(app.SendTargetKey).IsEqualTo(Ann).Because("the text came from Ann's game, so ⏎ must send it as Ann");
+
+        app.SimulateKey(new ConsoleKeyInfo('\r', ConsoleKey.Enter, false, false, false));
+        await Assert.That(ann.Lines).IsEquivalentTo(new[] { "page Bob=hi" });
+        await Assert.That(bob.Lines).IsEmpty();
+    }
+
+    [Test]
     public async Task TheSettingIsDeclaredOnF8AndOffByDefault()
     {
         await Assert.That(new AppConfiguration().Input.MainTabTarget).IsFalse();

@@ -5905,7 +5905,7 @@ internal sealed partial class SharpMUTermApp : IAsyncDisposable
         CloseComposer();
         ForgetComposeText(session.SessionKey, result.Escaping, result.Verb ?? string.Empty);
         SyncDockedComposers(session.SessionKey);
-        HistoryFor(BarKind(ActiveBar())).Add(line);
+        HistoryFor(session.SessionKey, BarKind(ActiveBar())).Add(line); // the post's character, not SendTarget's
         _ = session.SendUserInputAsync(line);
     }
 
@@ -10790,6 +10790,16 @@ internal sealed partial class SharpMUTermApp : IAsyncDisposable
                     Activate(windowId);
                 }
 
+                // With F8 ▸ main tab picks the target on, a capture in front does not move the command line, so
+                // the text would be sent as another character. The link's character's main window is brought
+                // forward instead, which is the one gesture that setting lets move the command line.
+                if (WindowSession(windowId) is { } owner
+                    && !ReferenceEquals(SendTarget(), owner)
+                    && _sessionWindows.TryGetValue(owner, out var ownerMain))
+                {
+                    Activate(ownerMain);
+                }
+
                 ActiveBar().SetAndNotify(text);
                 break;
 
@@ -14563,7 +14573,7 @@ internal sealed partial class SharpMUTermApp : IAsyncDisposable
     /// </para>
     /// </remarks>
     private void RefreshPromptRow() =>
-        ShowPromptRow(WindowSession(ActiveWindowId())?.CurrentPrompt);
+        ShowPromptRow(SendTarget()?.CurrentPrompt);
 
     /// <summary>
     /// Puts one prompt on the row. The single place the row's content and visibility are decided, so
