@@ -14,6 +14,10 @@ and a release's notes are its section. The procedure is in [`docs/RELEASING.md`]
   no character behind it says so and opens nothing. Terminals cannot send Ctrl with a digit (Ctrl+3 arrives as Escape,
   Ctrl+8 as Backspace), so there Alt+J and Alt+K still move between characters, and Alt+1 to Alt+9 still go to the
   character's own windows.
+- F8 ▸ Input has **main tab picks the target** (off by default). With it on, bringing another character's capture,
+  a panel, the map or the web view forward no longer moves the command line to that character: what you type keeps
+  going to the character whose main tab you last chose, and the prompt keeps saying who that is. Choosing another
+  character's main tab still moves it.
 
 ### Changed
 
