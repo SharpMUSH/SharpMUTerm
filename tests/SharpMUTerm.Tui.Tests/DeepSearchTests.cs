@@ -24,9 +24,16 @@ public class DeepSearchTests
         new(GraphicsProtocol.None, supportsTrueColor: true, supportsKittyGraphics: false, supportsSixel: false);
 
     /// <summary>A connected Ann whose pane holds the newest 40 lines of 400, with goblins at lines 10 and 395.</summary>
-    private static async Task<SharpMUTermApp> Live(int paneLines = 40)
+    private static Task<SharpMUTermApp> Live(int paneLines = 40) => Live(new HeadlessConsoleDriver(120, 32), paneLines);
+
+    private static async Task<SharpMUTermApp> Live(HeadlessConsoleDriver driver, int paneLines = 40, int? wheelLines = null)
     {
         var config = new AppConfiguration { PaneLines = paneLines };
+        if (wheelLines is { } wheel)
+        {
+            config.Text.WheelLines = wheel;
+        }
+
         config.Worlds.Add(new WorldDefinition
         {
             Name = "Convergence",
@@ -36,7 +43,7 @@ public class DeepSearchTests
         });
         Console.SetIn(TextReader.Null);
         var wire = new RecordingTelnetSession();
-        var app = new SharpMUTermApp(config, Headless, new HeadlessConsoleDriver(120, 32));
+        var app = new SharpMUTermApp(config, Headless, driver);
         app.TelnetFactory = _ => wire;
         app.DispatchCommand(CommandIds.Character(Ann));
         await app.FindSession(Ann)!.ConnectAsync();
@@ -117,6 +124,31 @@ public class DeepSearchTests
         app.ScrollHistoryView(page.Top + 5);
         await Assert.That(app.HistoryViewModel!.Top).IsEqualTo(page.Top + 5);
         await Assert.That(app.HistoryViewModel!.Lines[0].Text).IsEqualTo(app.FindSession(Ann)!.Scrollback.GetRange(page.Top + 5, 1)[0].Text);
+    }
+
+    /// <summary>
+    /// The cell history view is a modal over the panes, so the wheel moved nothing at all there: a notch now moves its page
+    /// F7's lines per wheel notch, as over a pane, and the pane under the modal stays where it was.
+    /// </summary>
+    [Test]
+    public async Task AWheelNotchMovesTheCellHistoryViewTheSettingsLines()
+    {
+        var driver = new HeadlessConsoleDriver(120, 32);
+        await using var app = await Live(driver, wheelLines: 3);
+        app.OpenSearchForSnapshot();
+        app.SimulateSearchTyping("goblin");
+        app.SimulateSearchKey(AltH);
+        app.SimulateSearchKey(Down);
+        app.SimulateSearchKey(Enter);
+        var page = app.HistoryViewModel!;
+        var middle = new System.Drawing.Point(60, 16);
+
+        driver.SimulateMouseEvent(new List<MouseFlags> { MouseFlags.WheeledDown }, middle);
+        driver.SimulateMouseEvent(new List<MouseFlags> { MouseFlags.WheeledDown }, middle);
+        await Assert.That(app.HistoryViewModel!.Top).IsEqualTo(page.Top + 6);
+
+        driver.SimulateMouseEvent(new List<MouseFlags> { MouseFlags.WheeledUp }, middle);
+        await Assert.That(app.HistoryViewModel!.Top).IsEqualTo(page.Top + 3);
     }
 
     [Test]

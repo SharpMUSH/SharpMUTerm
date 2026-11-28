@@ -20,6 +20,12 @@ and a release's notes are its section. The procedure is in [`docs/RELEASING.md`]
 - In the window, the zoom reset is Ctrl+Numpad 0 (and the output's right-click menu and Ctrl+P), since Ctrl+0 now goes
   to the tenth character.
 
+### Fixed
+
+- The older-history view (Alt+H from Ctrl+F) scrolls with the mouse wheel by F7's lines per wheel notch, as the panes do.
+  In the terminal the wheel did nothing there, and in the window it moved one line per wheel event, so a touchpad raced
+  and a mouse wheel crawled.
+
 ## [0.3.9] - 2026-11-24
 
 ### Changed

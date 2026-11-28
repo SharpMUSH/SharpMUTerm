@@ -24,6 +24,7 @@ internal sealed class ScrollbackView : DockPanel, IModalView
     private readonly TextBlock _position;
     private readonly StackPanel _list;
     private ScrollbackViewModel _model;
+    private double _wheelRemainder;
 
     public ScrollbackView(ScrollbackViewSession session, NativeTokens colours, Action done)
     {
@@ -64,8 +65,10 @@ internal sealed class ScrollbackView : DockPanel, IModalView
         AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Tunnel);
         PointerWheelChanged += (_, e) =>
         {
+            // Whole notches, F7's lines each, as over a pane: a touchpad's fractions are counted up first, where a line
+            // for every event raced through a touchpad's stream and crawled one line a notch on a wheel.
             e.Handled = true;
-            _session.Key(e.Delta.Y > 0 ? ConsoleKey.UpArrow : ConsoleKey.DownArrow);
+            _session.Wheel(MouseMapper.WheelNotches(ref _wheelRemainder, e.Delta.Y));
         };
         _session.Changed += OnChanged;
         _model = session.Model; // a page published while the view was being built

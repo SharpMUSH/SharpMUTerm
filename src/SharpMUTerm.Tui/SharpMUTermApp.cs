@@ -13777,6 +13777,13 @@ internal sealed partial class SharpMUTermApp : IAsyncDisposable
             return;
         }
 
+        // The cell history view is a modal over the panes, so the wheel moves its page rather than a pane under it.
+        if (_historyView is { Native: null } && WheelLines(flags, _config.Text.WheelLines) is { } historyLines)
+        {
+            OnUiThread(() => WheelHistoryView(historyLines));
+            return;
+        }
+
         // Overlays own the whole screen while they're up; a drag underneath them would target panes
         // the user can't even see.
         if (AnyOverlayOpen || _moveMode)
