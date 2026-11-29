@@ -454,7 +454,7 @@ fallbacks) for inline images/maps.
     older 4 of 6,000`, `older 2… 1,200 of 6,000 read` while it reads; `OlderFound`/`OlderSearched`/`OlderTotal`); the note
     says only what is not a count (an error, captures keep no older history). ⏎ on one goes to the pane if it holds the
     line, else opens the **history view**: a modal page, every move a ranged read, never inserted into a pane buffer. ⌥G
-    stays pane-only. **The page size is the model's** (`ScrollbackViewModel.PageRows`, from `PageRowsFor(rows, columns)` at
+    stays pane-only. The wheel moves the page F7's lines per notch in both hosts (`ScrollbackViewModel.Wheel`; cells via `WheelHistoryView` ahead of the overlay check). **The page size is the model's** (`ScrollbackViewModel.PageRows`, from `PageRowsFor(rows, columns)` at
     open: the modal ends above the command line, 13 at 80×24, at most 20), title and position on two rows below 100 columns
     (`TwoTitleRows`), keys pinned with `ListOverlay.Open(footer:)` (`KeysLadder`); the window reads the same page. It opens
     **centred on the hit** (`TopFor(…, page)`, clamped at the ends), and `Role(line)` makes the `ContextRows` (3) either side

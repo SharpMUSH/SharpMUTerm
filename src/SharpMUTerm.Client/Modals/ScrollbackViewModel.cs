@@ -136,6 +136,12 @@ public sealed record ScrollbackViewModel(
         _ => null,
     };
 
+    /// <summary>
+    /// The top <paramref name="notches"/> of the mouse wheel move to, <paramref name="wheelLines"/> lines a notch (F7 ▸
+    /// <c>lines per wheel notch</c>, the panes' step): up for a positive count, down for a negative one.
+    /// </summary>
+    public long Wheel(int notches, int wheelLines) => Clamp(Top - (long)notches * Math.Max(1, wheelLines), Oldest, End, PageRows);
+
     private static string N(long value) => value.ToString("N0", CultureInfo.InvariantCulture);
 
     public bool Equals(ScrollbackViewModel? other) =>
@@ -166,6 +172,27 @@ public sealed class ScrollbackViewSession : ModalSession<ScrollbackViewModel>
     }
 
     public override string Surface => "history-view";
+
+    /// <summary>How many lines a wheel notch moves the page: F7's <c>lines per wheel notch</c>, read when the view opened.</summary>
+    public int WheelLines { get; init; } = SharpMUTerm.Core.Configuration.TextSettings.DefaultScrollLines;
+
+    /// <summary>The host's: whole wheel notches, up for a positive count. False when the page did not move.</summary>
+    public bool Wheel(int notches)
+    {
+        if (IsEnded || notches == 0)
+        {
+            return false;
+        }
+
+        var top = Model.Wheel(notches, WheelLines);
+        if (top == Model.Top)
+        {
+            return false;
+        }
+
+        _scroll(top);
+        return true;
+    }
 
     /// <summary>The host's: a key that moves the page. False for a key that does not.</summary>
     public bool Key(ConsoleKey key)

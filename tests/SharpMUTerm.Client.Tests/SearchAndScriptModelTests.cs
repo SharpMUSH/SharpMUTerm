@@ -65,6 +65,22 @@ public class SearchAndScriptModelTests
     }
 
     [Test]
+    public async Task AWheelNotchMovesTheHistoryPageTheSettingsLines()
+    {
+        var lines = Enumerable.Range(90, 13).Select(i => new ScrollbackViewLine(i, $"line {i}", -1, 0)).ToArray();
+        var model = new ScrollbackViewModel("Corvid", "goblin", 90, 0, 500, 96, lines, 13);
+        var tops = new List<long>();
+        var session = new ScrollbackViewSession(model, isDark: true, tops.Add, () => { }) { WheelLines = 4 };
+
+        await Assert.That(session.Wheel(1)).IsTrue();
+        await Assert.That(session.Wheel(-2)).IsTrue();
+        await Assert.That(tops).IsEquivalentTo(new long[] { 90 - 4, 90 + 8 });
+        await Assert.That(model.Wheel(100, 4)).IsEqualTo(0).Because("held to the oldest line");
+        await Assert.That(model.Wheel(-1_000, 4)).IsEqualTo(500 - 13).Because("held to a page ending at the newest");
+        await Assert.That(session.Wheel(0)).IsFalse();
+    }
+
+    [Test]
     public async Task APageMovesByTheRowsTheModelCarries()
     {
         var lines = Enumerable.Range(90, 13).Select(i => new ScrollbackViewLine(i, $"line {i}", -1, 0)).ToArray();

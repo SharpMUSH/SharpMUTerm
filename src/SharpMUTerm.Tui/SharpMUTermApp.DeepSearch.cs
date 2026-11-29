@@ -399,6 +399,7 @@ internal sealed partial class SharpMUTermApp
                 }))
             {
                 Theme = _theme.Clone(),
+                WheelLines = _config.Text.WheelLines,
             };
             view.Native = session;
             ShowNativeModal(host, session);
@@ -432,6 +433,18 @@ internal sealed partial class SharpMUTermApp
                 }
             },
             footer: ScrollbackViewSurface.Footer);
+    }
+
+    /// <summary>
+    /// A wheel notch over the cell history view: F7's lines, as over a pane (<see cref="WheelLines"/>'s sign: negative is up).
+    /// The view is a modal, so the pane wheel never reaches it; the window's view counts its own notches.
+    /// </summary>
+    private void WheelHistoryView(int lines)
+    {
+        if (_historyView is { Native: null, Model: { } model })
+        {
+            ScrollHistoryView(model.Wheel(-Math.Sign(lines), Math.Abs(lines)));
+        }
     }
 
     /// <summary>
