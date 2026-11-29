@@ -27,9 +27,9 @@ and a release's notes are its section. The procedure is in [`docs/RELEASING.md`]
 ### Fixed
 
 - The older-history view (Alt+H from Ctrl+F) scrolls with the mouse wheel by F7's lines per wheel notch, as the panes do.
-- In the window on Linux, one wheel notch now scrolls F7's lines per notch. Under KDE Plasma (and other desktops that scale wheel events, or an Xwayland that reports a notch as one and a half) it scrolled two or three times as far, so the setting looked ignored.
   In the terminal the wheel did nothing there, and in the window it moved one line per wheel event, so a touchpad raced
   and a mouse wheel crawled.
+- In the window on Linux, one wheel notch now scrolls F7's lines per notch. Under KDE Plasma (and other desktops that scale wheel events, or an Xwayland that reports a notch as one and a half) it scrolled two or three times as far, so the setting looked ignored.
 
 ## [0.3.9] - 2026-11-24
 
