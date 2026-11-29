@@ -84,6 +84,18 @@ public class MouseMapperTests
         var notches = Enumerable.Range(0, 10).Sum(_ => MouseMapper.WheelNotches(ref remainder, 0.25));
         await Assert.That(notches).IsEqualTo(2);
         await Assert.That(MouseMapper.WheelNotches(ref remainder, -1)).IsEqualTo(-1);
-        await Assert.That(MouseMapper.WheelNotches(ref remainder, 3)).IsEqualTo(3);
+        await Assert.That(MouseMapper.WheelNotches(ref remainder, 3)).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task AScaledNotchIsOneNotchSoF7DecidesHowFarItScrolls()
+    {
+        // KDE's scrolling speed at 3, and an Xwayland that reports 1.5 a notch: each event is one notch.
+        var remainder = 0.0;
+        var kde = Enumerable.Range(0, 4).Sum(_ => MouseMapper.WheelNotches(ref remainder, -3));
+        await Assert.That(kde).IsEqualTo(-4);
+        var xwayland = Enumerable.Range(0, 4).Sum(_ => MouseMapper.WheelNotches(ref remainder, 1.5));
+        await Assert.That(xwayland).IsEqualTo(4);
+        await Assert.That(remainder).IsEqualTo(0.0);
     }
 }

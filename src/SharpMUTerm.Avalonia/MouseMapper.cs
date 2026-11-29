@@ -114,6 +114,10 @@ internal sealed class MouseMapper
     /// Whole wheel notches in <paramref name="delta"/> plus what earlier events left over, signed (up is positive);
     /// the fraction is kept in <paramref name="remainder"/>. A precision touchpad sends a stream of small deltas,
     /// and counting each as a notch scrolled several rows for every hundredth of one. A reversal starts afresh.
+    /// <para>One event is never more than one notch. Windows hands Avalonia a delta of 1 per notch, but under X11
+    /// and XWayland the delta is the compositor's: KDE's "Scrolling speed" multiplies it, and an Xwayland without
+    /// the wheel's 120ths reports 1.5 a notch. Counted whole, that scrolled 2× or 3× F7's lines per notch, so the
+    /// setting seemed ignored. The desktop's speed still reaches a touchpad, whose deltas stay under one.</para>
     /// </summary>
     public static int WheelNotches(ref double remainder, double delta)
     {
@@ -125,6 +129,12 @@ internal sealed class MouseMapper
         if (Math.Sign(remainder) == -Math.Sign(delta))
         {
             remainder = 0;
+        }
+
+        if (Math.Abs(delta) >= 1)
+        {
+            remainder = 0;
+            return Math.Sign(delta);
         }
 
         remainder += delta;
