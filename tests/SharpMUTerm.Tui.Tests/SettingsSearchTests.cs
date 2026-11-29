@@ -86,6 +86,7 @@ public class SettingsSearchTests
         app.SimulateSettingsKey(Key('\0', ConsoleKey.DownArrow));
         app.SimulateSettingsKey(Key('\0', ConsoleKey.DownArrow));
         app.SimulateSettingsKey(Key('\0', ConsoleKey.DownArrow));
+        app.SimulateSettingsKey(Key('\0', ConsoleKey.DownArrow));
         app.SimulateSettingsKey(Key('\r', ConsoleKey.Enter));
 
         app.SimulateSettingsKey(Key('/', ConsoleKey.Oem2));
