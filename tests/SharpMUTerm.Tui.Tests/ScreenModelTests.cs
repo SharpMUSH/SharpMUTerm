@@ -440,8 +440,8 @@ public class ScreenModelTests
         // inserted above them. The third is the history credential guard, which arrived with the ⌃R
         // surface that made a recorded password reachable. The COMMAND LINE section adds the two heights
         // and the second bar's default; the heights are typed values, which is what makes this screen
-        // editable at all.
-        await Assert.That(model.Sizes[0]).IsEqualTo(6);
+        // editable at all. The fourth, main tab picks the target, came after the credential guard.
+        await Assert.That(model.Sizes[0]).IsEqualTo(7);
 
         model.ToggleAt(0, 0)!.Value.Flip();
         await Assert.That(input.LocalEcho).IsFalse();
@@ -451,6 +451,9 @@ public class ScreenModelTests
 
         model.ToggleAt(0, 2)!.Value.Flip();
         await Assert.That(input.ExcludeCredentials).IsFalse();
+
+        model.ToggleAt(0, 3)!.Value.Flip();
+        await Assert.That(input.MainTabTarget).IsTrue();
 
         await Assert.That(model.HasEditableRow).IsTrue();
     }
@@ -468,13 +471,13 @@ public class ScreenModelTests
         var model = OptionsScreenRenderer.Model(OptionsScreenRenderer.InputScreen(input));
         var edits = new ScreenEdits();
 
-        await Assert.That(edits.Apply(model.FieldAt(0, 3, 0)!.Value, "6")).IsNull();
+        await Assert.That(edits.Apply(model.FieldAt(0, 4, 0)!.Value, "6")).IsNull();
         await Assert.That(input.Rows).IsEqualTo(6);
 
-        await Assert.That(edits.Apply(model.FieldAt(0, 4, 0)!.Value, "12")).IsNull();
+        await Assert.That(edits.Apply(model.FieldAt(0, 5, 0)!.Value, "12")).IsNull();
         await Assert.That(input.MaxRows).IsEqualTo(12);
 
-        model.ToggleAt(0, 5)!.Value.Flip();
+        model.ToggleAt(0, 6)!.Value.Flip();
         await Assert.That(input.SecondBar).IsTrue();
     }
 
@@ -488,7 +491,7 @@ public class ScreenModelTests
     {
         var input = new InputSettings();
         var model = OptionsScreenRenderer.Model(OptionsScreenRenderer.InputScreen(input));
-        var height = model.FieldAt(0, 3, 0)!.Value;
+        var height = model.FieldAt(0, 4, 0)!.Value;
         var edits = new ScreenEdits();
 
         await Assert.That(edits.Apply(height, "0")).IsNotNull();

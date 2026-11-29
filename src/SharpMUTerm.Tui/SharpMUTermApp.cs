@@ -5745,8 +5745,16 @@ internal sealed partial class SharpMUTermApp : IAsyncDisposable
     /// like any other and refuses at ⏎ (<see cref="NothingToSendTo"/>), with the prompt saying so in the
     /// meantime (<see cref="UpdateInputChrome"/>) rather than naming a world it cannot reach.
     /// </para>
+    /// <para>
+    /// With F8 ▸ <c>main tab picks the target</c> on, a window that is not a main window answers with the character
+    /// whose main window was last in front instead (<see cref="MainTabSession"/>).
+    /// </para>
     /// </summary>
-    private WorldSession? SendTarget() => WindowSession(ActiveWindowId());
+    private WorldSession? SendTarget()
+    {
+        var windowId = ActiveWindowId();
+        return MainTabSession(windowId) ?? WindowSession(windowId);
+    }
 
     /// <summary>
     /// Opens or closes the composer (F1, ⌃P ▸ <c>Compose a post</c>), on the draft belonging to the
@@ -5897,7 +5905,7 @@ internal sealed partial class SharpMUTermApp : IAsyncDisposable
         CloseComposer();
         ForgetComposeText(session.SessionKey, result.Escaping, result.Verb ?? string.Empty);
         SyncDockedComposers(session.SessionKey);
-        HistoryFor(BarKind(ActiveBar())).Add(line);
+        HistoryFor(session.SessionKey, BarKind(ActiveBar())).Add(line); // the post's character, not SendTarget's
         _ = session.SendUserInputAsync(line);
     }
 
@@ -10782,6 +10790,16 @@ internal sealed partial class SharpMUTermApp : IAsyncDisposable
                     Activate(windowId);
                 }
 
+                // With F8 ▸ main tab picks the target on, a capture in front does not move the command line, so
+                // the text would be sent as another character. The link's character's main window is brought
+                // forward instead, which is the one gesture that setting lets move the command line.
+                if (WindowSession(windowId) is { } owner
+                    && !ReferenceEquals(SendTarget(), owner)
+                    && _sessionWindows.TryGetValue(owner, out var ownerMain))
+                {
+                    Activate(ownerMain);
+                }
+
                 ActiveBar().SetAndNotify(text);
                 break;
 
@@ -14409,6 +14427,7 @@ internal sealed partial class SharpMUTermApp : IAsyncDisposable
             // and arriving at a window is exactly the case that needs the jump, because a pane
             // bottom-anchors and a deep absence's bar is drawn far above the fold.
             MarkMissedLines(reveal: true);
+            NoteMainTab(id);
             AdoptSessionOf(id);
             SelectTabFor(id);
             SyncToFocusedPane();
@@ -14456,7 +14475,7 @@ internal sealed partial class SharpMUTermApp : IAsyncDisposable
     /// </summary>
     private void AdoptSessionOf(string windowId)
     {
-        if (WindowSession(windowId) is { } session)
+        if ((MainTabSession(windowId) ?? WindowSession(windowId)) is { } session)
         {
             if (!ReferenceEquals(session, _active))
             {
@@ -14554,7 +14573,7 @@ internal sealed partial class SharpMUTermApp : IAsyncDisposable
     /// </para>
     /// </remarks>
     private void RefreshPromptRow() =>
-        ShowPromptRow(WindowSession(ActiveWindowId())?.CurrentPrompt);
+        ShowPromptRow(SendTarget()?.CurrentPrompt);
 
     /// <summary>
     /// Puts one prompt on the row. The single place the row's content and visibility are decided, so

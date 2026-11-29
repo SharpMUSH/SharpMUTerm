@@ -252,6 +252,14 @@ public sealed class InputSettings
     public bool ExcludeCredentials { get; set; } = true;
 
     /// <summary>
+    /// Whether only a character's main window chooses where a typed line goes. Off by default, and then ⏎
+    /// sends to the character whose window is in front of the focused pane, whatever kind of window it is.
+    /// On, bringing a capture, a panel, the map or the web view forward leaves the command line with the
+    /// character whose main window was last in front; only bringing another main window forward moves it.
+    /// </summary>
+    public bool MainTabTarget { get; set; }
+
+    /// <summary>
     /// How many lines tall the command line is before anything is typed into it. One by default: the bar
     /// grows a row at a time as a line wraps (up to <see cref="MaxRows"/>), so the rows it would hold empty at
     /// rest go to the output instead. A configuration that saved another value keeps it.
