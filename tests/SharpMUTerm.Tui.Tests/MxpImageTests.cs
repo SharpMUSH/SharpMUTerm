@@ -217,6 +217,48 @@ public class MxpImageTests
     }
 
     /// <summary>
+    /// A picture the size of a word — a custom emoji in a message relayed from Discord — is drawn one row
+    /// tall where its label was, between the words around it, and adds no rows under the line.
+    /// </summary>
+    [Test]
+    public async Task AWordSizedPictureIsDrawnInItsLineBetweenTheWords()
+    {
+        await using var run = await Start(GraphicsProtocol.HalfBlock);
+        run.App.ImageFetch = (_, _) => Task.FromResult<byte[]?>(Png(48, 48));
+        run.Receive("Before.");
+
+        run.Receive(Secure + "Ada says, \"Hi <IMAGE wave.png URL=\"https://cdn.example/\" W=22> there\"");
+        run.Receive("After.");
+        await run.App.InlineImagesSettled;
+        run.App.RenderNextFrame();
+
+        var lines = run.App.PaneLines(MainWindow).ToList();
+        var at = lines.FindIndex(l => l.Contains("Before.", StringComparison.Ordinal));
+        var said = MarkupText.Plain(lines[at + 1]);
+        await Assert.That(said).IsEqualTo("Ada says, \"Hi ▀▀ there\"")
+            .Because("22 px across is three cells, held to one row is two, and the text closes up after it");
+        await Assert.That(lines[at + 1]).Contains(LinkPayload.For(SpanInteraction.Link("https://cdn.example/wave.png"))!);
+        await Assert.That(lines[at + 2]).Contains("After.");
+    }
+
+    [Test]
+    [Arguments(22, null, true)]
+    [Arguments(32, null, true)]
+    [Arguments(33, null, false)]
+    [Arguments(160, null, false)]
+    [Arguments(200, 24, true)]
+    [Arguments(22, 64, false)]
+    public async Task OnlyAWordSizedHintKeepsAPictureInItsLine(int width, int? height, bool inLine)
+    {
+        var request = new InlineImageRequest(
+            "https://cdn.example/a.png", "a.png",
+            new ImageExtent(width, ImageExtentUnit.Pixels),
+            height is { } h ? new ImageExtent(h, ImageExtentUnit.Pixels) : null);
+        await Assert.That(SharpMUTermApp.IsGlyphSized(request)).IsEqualTo(inLine);
+        await Assert.That(SharpMUTermApp.IsGlyphSized(request with { Width = null, Height = null })).IsFalse();
+    }
+
+    /// <summary>
     /// A line of nothing but two pictures leaves no blank row above them once both are drawn, and they keep
     /// the order the line named them in.
     /// </summary>

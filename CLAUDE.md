@@ -1064,6 +1064,12 @@ fallbacks) for inline images/maps.
     cells (`MarkupFormatter.ToMarkupPieces`) so the picture replaces exactly the blanks; each following line
     takes its row while those columns are blank, and the first that is not ends the picture. The picture can
     land before its lower rows do, so a reservation remembers what arrived and draws the rest as they land.
+  - **A word-sized picture is drawn in its label's place, one row tall** (`IsGlyphSized`, `PictureSlots.Fitted`).
+    A custom emoji relayed from Discord arrives as `<IMAGE … W=22>` mid-sentence; under its line it left `says, ""`
+    with the emoji on the rows below (reported). A height hint of at most 32 px or one row, or with no height a
+    width of at most 32 px or two cells, makes it a slot over its label, loaded with one row; the slot is
+    `Fitted`, so the picture is not padded to the label's width and the text after it closes up. A picture with
+    no hints is not known to be small until fetched, and still goes under its line.
   - **Known and not fixed**: rows are sized to the pane when they arrive and are not re-laid out when it
     narrows, so a later split wraps them; a cell is assumed 8×16 px because the framework owns the input
     stream a `CSI 16 t` reply would arrive on; `ISMAP`/`ALIGN`/`HSPACE`/`VSPACE` are read and ignored.

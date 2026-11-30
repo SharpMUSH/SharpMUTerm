@@ -4673,8 +4673,10 @@ internal sealed partial class SharpMUTermApp : IAsyncDisposable
     /// A picture the server left cells for (<see cref="InlineImageRequest.Reserved"/>) is drawn in them:
     /// over its label and the blanks after it on this line, and over the same columns of the lines under
     /// it while those are blank (<see cref="ContinueReservedPictures"/>). That is a figure inside a box, and
-    /// drawing it anywhere else would push the box's edges apart. Any other picture is inserted under its
-    /// line and its label taken off the line (<see cref="PlaceInlinePicture"/>).
+    /// drawing it anywhere else would push the box's edges apart. A picture the size of a word
+    /// (<see cref="IsGlyphSized"/>) is drawn one row tall in its label's place, the text after it closing up.
+    /// Any other picture is inserted under its line and its label taken off the line
+    /// (<see cref="PlaceInlinePicture"/>).
     /// </para>
     /// <para>
     /// Only live output loads pictures. A restored line comes back as its link: fetching every
@@ -4694,6 +4696,7 @@ internal sealed partial class SharpMUTermApp : IAsyncDisposable
 
         var reserved = new List<(long Picture, InlineImageRequest Request, SpanInteraction Interaction, int Columns, int Rows)>();
         var inline = new List<int>();
+        var glyphs = new HashSet<long>();
         if (drawable)
         {
             var at = 0;
@@ -4717,6 +4720,13 @@ internal sealed partial class SharpMUTermApp : IAsyncDisposable
 
                             open.Add(new ReservedPicture(picture, at, cells.Columns, cells.Rows));
                         }
+                    }
+                    else if (IsGlyphSized(request) && !Overlaps(slots, at, span.Text.Length))
+                    {
+                        var picture = ++_nextImageAnchor;
+                        slots.Add((picture, 0, span.Text.Length, at));
+                        reserved.Add((picture, request, interaction, span.Text.Length, 1));
+                        glyphs.Add(picture);
                     }
                     else
                     {
@@ -4744,6 +4754,7 @@ internal sealed partial class SharpMUTermApp : IAsyncDisposable
                 slots.Select(slot => (slot.Picture, slot.Row, slot.Columns)).ToArray())
             {
                 Cuts = cuts,
+                Fitted = glyphs,
             };
             foreach (var picture in arrived)
             {
@@ -4781,6 +4792,29 @@ internal sealed partial class SharpMUTermApp : IAsyncDisposable
                 _pointer?.ImageCellSize);
         }
     }
+
+    /// <summary>Tallest a picture may be asked to be, in pixels, and still be drawn as a word of its line.</summary>
+    internal const int GlyphPixels = 32;
+
+    /// <summary>
+    /// Whether a picture is the size of a word — a custom emoji in a message — and so is drawn one row tall
+    /// in its label's place on the line, between the words around it, rather than under the line. Read off
+    /// the server's size hints: a height of at most <see cref="GlyphPixels"/> or one row, or, with no height,
+    /// a width of at most <see cref="GlyphPixels"/> or two cells. A picture with no hints is its own size,
+    /// which is not known until it has been fetched, and goes under its line.
+    /// </summary>
+    internal static bool IsGlyphSized(InlineImageRequest request) => request.Height switch
+    {
+        { Unit: ImageExtentUnit.Pixels } height => height.Value <= GlyphPixels,
+        { Unit: ImageExtentUnit.Characters } height => height.Value <= 1,
+        { } => false,
+        null => request.Width switch
+        {
+            { Unit: ImageExtentUnit.Pixels } width => width.Value <= GlyphPixels,
+            { Unit: ImageExtentUnit.Characters } width => width.Value <= 2,
+            _ => false,
+        },
+    };
 
     /// <summary>
     /// A picture's rows as the link its label was, so that clicking a picture does what clicking its

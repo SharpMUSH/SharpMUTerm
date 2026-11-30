@@ -7,6 +7,12 @@ and a release's notes are its section. The procedure is in [`docs/RELEASING.md`]
 
 ## [Unreleased]
 
+### Fixed
+
+- A small picture in the middle of a line, such as a custom emoji in a message relayed from Discord, is drawn in
+  its place between the words, one row tall, instead of on the rows under the line. Larger pictures still go under
+  their line.
+
 ## [0.3.10] - 2026-11-30
 
 ### Added
