@@ -7,6 +7,8 @@ and a release's notes are its section. The procedure is in [`docs/RELEASING.md`]
 
 ## [Unreleased]
 
+## [0.3.10] - 2026-11-30
+
 ### Added
 
 - In the window, Ctrl+1 to Ctrl+9 and Ctrl+0 go straight to the main window of the first ten characters you have open,
