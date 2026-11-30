@@ -198,6 +198,21 @@ public sealed class TextSettings
     /// </summary>
     public bool AlertWhenAway { get; set; } = true;
 
+    /// <summary>
+    /// How tall a picture in the middle of a line may be drawn, in rows of text (F7 ▸ LINKS &amp; PICTURES, 2 by default):
+    /// a custom emoji in a say, or a picture a world names mid-sentence with no cells laid out for it. The picture
+    /// sits on the line in its place, as a browser draws an inline image, and its upper rows stand above the line.
+    /// The client sizes it from the picture alone, never from the world's size hints; 0 puts such pictures under
+    /// their line, as a picture on a line of its own is. Read when a picture arrives.
+    /// </summary>
+    public int InlinePictureRows { get; set; } = DefaultInlinePictureRows;
+
+    /// <summary>What <see cref="InlinePictureRows"/> starts at: an emoji a row taller than the text around it.</summary>
+    public const int DefaultInlinePictureRows = 2;
+
+    /// <summary>The tallest <see cref="InlinePictureRows"/> may be; a picture under its line is held to the same.</summary>
+    public const int MaxInlinePictureRows = 24;
+
     /// <summary>Thirty seconds: long enough to read a screenful, short enough not to become furniture.</summary>
     public const int DefaultActivityBarSeconds = 30;
 

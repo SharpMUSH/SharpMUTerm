@@ -7,11 +7,13 @@ and a release's notes are its section. The procedure is in [`docs/RELEASING.md`]
 
 ## [Unreleased]
 
-### Fixed
+### Added
 
-- A small picture in the middle of a line, such as a custom emoji in a message relayed from Discord, is drawn in
-  its place between the words, one row tall, instead of on the rows under the line. Larger pictures still go under
-  their line.
+- A picture in the middle of a line, such as a custom emoji in a message relayed from Discord, sits in the line where
+  it was named, the way a web page draws one: its bottom row on the line between the words, the rest standing above
+  the line. The client sizes it, not the world: F7 ▸ Links & pictures ▸ **pictures in a line, tallest (rows)** sets how
+  tall (2 by default), and 0 puts such pictures under their line as before. A picture on a line of its own, or in a
+  box the world laid out, is drawn as it was.
 
 ## [0.3.10] - 2026-11-30
 

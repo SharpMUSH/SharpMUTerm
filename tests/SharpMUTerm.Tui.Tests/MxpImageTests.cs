@@ -147,10 +147,12 @@ public class MxpImageTests
 
     // ---- In a pane ----------------------------------------------------------------------------
 
+    /// <summary>With F7's <c>pictures in a line</c> at 0, a picture mid-line goes under its line at its own size.</summary>
     [Test]
     public async Task OnAHalfBlockTerminalThePictureLandsUnderItsLine()
     {
         await using var run = await Start(GraphicsProtocol.HalfBlock);
+        run.App.Configuration.Text.InlinePictureRows = 0;
         run.App.ImageFetch = (_, _) => Task.FromResult<byte[]?>(Png(64, 64));
 
         run.Receive(Secure + "A map: <IMAGE map.png URL=\"https://mud.example/\">");
@@ -174,6 +176,7 @@ public class MxpImageTests
     public async Task AWebPPictureIsDrawn()
     {
         await using var run = await Start(GraphicsProtocol.HalfBlock);
+        run.App.Configuration.Text.InlinePictureRows = 0;
         run.App.ImageFetch = (_, _) => Task.FromResult<byte[]?>(TestImages.WebP(64, 64));
 
         run.Receive(Secure + "A map: <IMAGE map.webp URL=\"https://mud.example/\">");
@@ -185,6 +188,93 @@ public class MxpImageTests
         await Assert.That(at).IsGreaterThanOrEqualTo(0);
         await Assert.That(lines.Skip(at + 1).TakeWhile(l => l.Contains('▀')).Count()).IsEqualTo(4);
         await Assert.That(lines.Any(l => l.Contains("[image:", StringComparison.Ordinal))).IsFalse();
+    }
+
+    /// <summary>
+    /// A picture in the middle of a line sits in it as a browser draws an inline image: its last row in its label's
+    /// place between the words, the rows above it standing over the line at the same column. The client sizes it to
+    /// F7's <c>pictures in a line</c> (2 rows by default) and ignores the world's hint, here 22 px.
+    /// </summary>
+    [Test]
+    public async Task APictureMidLineSitsInTheLineAndStandsAboveIt()
+    {
+        await using var run = await Start(GraphicsProtocol.HalfBlock);
+        run.App.ImageFetch = (_, _) => Task.FromResult<byte[]?>(Png(48, 48));
+        run.Receive("Before.");
+
+        run.Receive(Secure + "Ada says, \"Hi <IMAGE wave.png URL=\"https://cdn.example/\" W=22> there\"");
+        run.Receive("After.");
+        await run.App.InlineImagesSettled;
+        run.App.RenderNextFrame();
+
+        var lines = run.App.PaneLines(MainWindow).ToList();
+        var at = lines.FindIndex(l => l.Contains("Before.", StringComparison.Ordinal));
+        await Assert.That(MarkupText.Plain(lines[at + 1])).IsEqualTo(new string(' ', 14) + "▀▀▀▀")
+            .Because("48 px square held to two rows is four cells across, its top row above the line at the label's column");
+        await Assert.That(MarkupText.Plain(lines[at + 2])).IsEqualTo("Ada says, \"Hi ▀▀▀▀ there\"");
+        await Assert.That(lines[at + 2]).Contains(LinkPayload.For(SpanInteraction.Link("https://cdn.example/wave.png"))!);
+        await Assert.That(lines[at + 1]).Contains(LinkPayload.For(SpanInteraction.Link("https://cdn.example/wave.png"))!);
+        await Assert.That(lines[at + 3]).Contains("After.");
+    }
+
+    /// <summary>F7's <c>pictures in a line</c> is how tall such a picture is drawn.</summary>
+    [Test]
+    public async Task TheReaderChoosesHowTallAPictureInALineIs()
+    {
+        await using var run = await Start(GraphicsProtocol.HalfBlock);
+        run.App.Configuration.Text.InlinePictureRows = 1;
+        run.App.ImageFetch = (_, _) => Task.FromResult<byte[]?>(Png(48, 48));
+        run.Receive("Before.");
+
+        run.Receive(Secure + "Ada says, \"Hi <IMAGE wave.png URL=\"https://cdn.example/\"> there\"");
+        await run.App.InlineImagesSettled;
+        run.App.RenderNextFrame();
+
+        var lines = run.App.PaneLines(MainWindow).ToList();
+        var at = lines.FindIndex(l => l.Contains("Before.", StringComparison.Ordinal));
+        await Assert.That(MarkupText.Plain(lines[at + 1])).IsEqualTo("Ada says, \"Hi ▀▀ there\"");
+    }
+
+    // ---- Laying a line out around its pictures --------------------------------------------------
+
+    [Test]
+    public async Task ALineThatFitsIsOneSegmentWithItsPictureRising()
+    {
+        RisingPiece[] pieces = [new("Hi "), RisingPiece.Picture(4, 2), new(" there")];
+        var segments = RisingPictureLayout.Lay(pieces, "", "", 40)!;
+
+        await Assert.That(segments.Count).IsEqualTo(1);
+        await Assert.That(segments[0].Parts).IsEquivalentTo(new[] { new RisingPart(0, 0, 3), new RisingPart(1, 0, 0), new RisingPart(2, 0, 6) });
+        await Assert.That(segments[0].Rising).IsEquivalentTo(new[] { new RisingPicture(1, 3) });
+        await Assert.That(segments[0].RowsAbove(pieces)).IsEqualTo(1);
+    }
+
+    /// <summary>
+    /// A picture the pane wraps onto a later row stands above that row, not the line's first: the line is cut where
+    /// the pane wraps it, before the picture's row, and the spaces the wrap broke at go.
+    /// </summary>
+    [Test]
+    public async Task APictureOnAWrappedRowCutsTheLineBeforeThatRow()
+    {
+        RisingPiece[] pieces = [new("aaaa bbbb cccc dddd eeee "), RisingPiece.Picture(2, 3), new(" ffff")];
+        var segments = RisingPictureLayout.Lay(pieces, "", "", 20)!;
+
+        await Assert.That(segments.Count).IsEqualTo(2);
+        await Assert.That(segments[0].Parts).IsEquivalentTo(new[] { new RisingPart(0, 0, 19) });
+        await Assert.That(segments[0].Rising).IsEmpty();
+        await Assert.That(segments[1].Parts).IsEquivalentTo(new[] { new RisingPart(0, 20, 25), new RisingPart(1, 0, 0), new RisingPart(2, 0, 5) });
+        await Assert.That(segments[1].Rising).IsEquivalentTo(new[] { new RisingPicture(1, 5) });
+        await Assert.That(segments[1].RowsAbove(pieces)).IsEqualTo(2);
+    }
+
+    /// <summary>A timestamp gutter wraps with the line but is not counted in a picture's column, since every row gets one.</summary>
+    [Test]
+    public async Task AGutterWrapsWithTheLineButIsNotAColumn()
+    {
+        RisingPiece[] pieces = [new("Hi "), RisingPiece.Picture(2, 2)];
+        var segments = RisingPictureLayout.Lay(pieces, "▌ ", "09:24 ", 40)!;
+
+        await Assert.That(segments[0].Rising).IsEquivalentTo(new[] { new RisingPicture(1, 5) });
     }
 
     /// <summary>
@@ -214,48 +304,6 @@ public class MxpImageTests
 
         await Assert.That(lines[at + 5]).Contains("After.");
         await Assert.That(lines.Any(l => l.Contains("[image:", StringComparison.Ordinal))).IsFalse();
-    }
-
-    /// <summary>
-    /// A picture the size of a word — a custom emoji in a message relayed from Discord — is drawn one row
-    /// tall where its label was, between the words around it, and adds no rows under the line.
-    /// </summary>
-    [Test]
-    public async Task AWordSizedPictureIsDrawnInItsLineBetweenTheWords()
-    {
-        await using var run = await Start(GraphicsProtocol.HalfBlock);
-        run.App.ImageFetch = (_, _) => Task.FromResult<byte[]?>(Png(48, 48));
-        run.Receive("Before.");
-
-        run.Receive(Secure + "Ada says, \"Hi <IMAGE wave.png URL=\"https://cdn.example/\" W=22> there\"");
-        run.Receive("After.");
-        await run.App.InlineImagesSettled;
-        run.App.RenderNextFrame();
-
-        var lines = run.App.PaneLines(MainWindow).ToList();
-        var at = lines.FindIndex(l => l.Contains("Before.", StringComparison.Ordinal));
-        var said = MarkupText.Plain(lines[at + 1]);
-        await Assert.That(said).IsEqualTo("Ada says, \"Hi ▀▀ there\"")
-            .Because("22 px across is three cells, held to one row is two, and the text closes up after it");
-        await Assert.That(lines[at + 1]).Contains(LinkPayload.For(SpanInteraction.Link("https://cdn.example/wave.png"))!);
-        await Assert.That(lines[at + 2]).Contains("After.");
-    }
-
-    [Test]
-    [Arguments(22, null, true)]
-    [Arguments(32, null, true)]
-    [Arguments(33, null, false)]
-    [Arguments(160, null, false)]
-    [Arguments(200, 24, true)]
-    [Arguments(22, 64, false)]
-    public async Task OnlyAWordSizedHintKeepsAPictureInItsLine(int width, int? height, bool inLine)
-    {
-        var request = new InlineImageRequest(
-            "https://cdn.example/a.png", "a.png",
-            new ImageExtent(width, ImageExtentUnit.Pixels),
-            height is { } h ? new ImageExtent(h, ImageExtentUnit.Pixels) : null);
-        await Assert.That(SharpMUTermApp.IsGlyphSized(request)).IsEqualTo(inLine);
-        await Assert.That(SharpMUTermApp.IsGlyphSized(request with { Width = null, Height = null })).IsFalse();
     }
 
     /// <summary>

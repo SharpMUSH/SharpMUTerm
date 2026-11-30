@@ -52,13 +52,6 @@ internal sealed class PictureSlots
         }
     }
 
-    /// <summary>
-    /// Pictures drawn at their own width rather than padded to their slot's: a picture standing in for a
-    /// word of text (<c>SharpMUTermApp.GlyphCells</c>), whose slot is its label. The label was the client's
-    /// words, not cells the server laid out, so the text after it closes up to the picture.
-    /// </summary>
-    public IReadOnlySet<long> Fitted { get; init; } = new HashSet<long>();
-
     public bool Holds(long picture) => _slots.Any(slot => slot.Picture == picture);
 
     /// <summary>
@@ -77,7 +70,7 @@ internal sealed class PictureSlots
             }
 
             var row = rows[slot.Row];
-            var pad = Fitted.Contains(picture) ? 0 : slot.Columns - Cells(row);
+            var pad = slot.Columns - Cells(row);
             slot.Drawn = pad > 0 ? row + new string(' ', pad) : row;
             changed = true;
         }
