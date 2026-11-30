@@ -7,7 +7,7 @@ and a release's notes are its section. The procedure is in [`docs/RELEASING.md`]
 
 ## [Unreleased]
 
-## [0.4.0] - 2026-11-30
+## [0.3.10] - 2026-11-30
 
 ### Added
 
