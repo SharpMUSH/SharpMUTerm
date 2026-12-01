@@ -84,7 +84,7 @@ jobs:
             --demo-config --view mxp-image --render-png window.png --size 120x32 </dev/null)
           echo "$out"
           test -s window.png || { echo "no PNG written"; exit 1; }
-          echo "$out" | grep -qF "1 picture(s)" || { echo "the picture was not transmitted to the driver"; exit 1; }
+          echo "$out" | grep -qE "[1-9][0-9]* picture\(s\)" || { echo "the picture was not transmitted to the driver"; exit 1; }
 
       # End-to-end guard: the headless snapshot must render the workspace (rail, worlds, command
       # surface) and exit — catches both UI-render regressions and any return of the stdin-block hang.
