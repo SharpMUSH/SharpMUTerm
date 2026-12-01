@@ -217,6 +217,27 @@ public class MxpImageTests
         await Assert.That(lines[at + 3]).Contains("After.");
     }
 
+    /// <summary>
+    /// A line that arrives just after ⌥F belongs to the live tail, and so do the rows standing above it: the freeze
+    /// point stays before them rather than moving down past them onto the line.
+    /// </summary>
+    [Test]
+    public async Task RowsAboveALineArrivingAfterAFreezeStayInTheLiveTail()
+    {
+        await using var run = await Start(GraphicsProtocol.HalfBlock);
+        run.App.ImageFetch = (_, _) => Task.FromResult<byte[]?>(Png(48, 48));
+        run.Receive("Before.");
+        run.App.SimulateKey(new ConsoleKeyInfo('f', ConsoleKey.F, shift: false, alt: true, control: false));
+
+        run.Receive(Secure + "Ada says, \"Hi <IMAGE wave.png URL=\"https://cdn.example/\"> there\"");
+        await run.App.InlineImagesSettled;
+        run.App.RenderNextFrame();
+
+        // The live tail is what follows the freeze point: the row above the line, then the line.
+        var tail = run.App.PaneLines(MainWindow).Select(MarkupText.Plain).ToList();
+        await Assert.That(tail).IsEquivalentTo(new[] { new string(' ', 14) + "▀▀▀▀", "Ada says, \"Hi ▀▀▀▀ there\"" });
+    }
+
     /// <summary>F7's <c>pictures in a line</c> is how tall such a picture is drawn.</summary>
     [Test]
     public async Task TheReaderChoosesHowTallAPictureInALineIs()

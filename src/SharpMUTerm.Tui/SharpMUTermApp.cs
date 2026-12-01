@@ -4760,7 +4760,7 @@ internal sealed partial class SharpMUTermApp : IAsyncDisposable
 
         IGraphicsProtocol? Kitty() => WebGraphicsSurface().CanPlaceKitty ? _system.ConsoleDriver as IGraphicsProtocol : null;
         if (anchor != 0 && pictures is null && PicturesRiseIn(line, inline)
-            && (inline.Count != 1 || BoxEdgesAround(line, inline[0]) is null))
+            && inline.All(label => BoxEdgesAround(line, label) is null))
         {
             LoadRisingPictures(windowId, anchor, line, inline, presentation, Kitty);
         }
@@ -5089,13 +5089,14 @@ internal sealed partial class SharpMUTermApp : IAsyncDisposable
     /// wraps, and a wrapped placeholder row is a picture cut in strips. Bounded by the Kitty diacritic
     /// table, which numbers at most that many columns.
     /// </summary>
-    private int InlineImageColumns(string windowId)
-    {
-        var width = _paneScrolls.GetValueOrDefault(windowId) is { ViewportWidth: > 0 } panel
+    private int InlineImageColumns(string windowId) =>
+        Math.Min(PaneTextColumns(windowId), KittyGraphicsProtocol.RowColumnDiacritics.Length);
+
+    /// <summary>How many cells wide a window's text is laid out, with no cap for what a picture can be.</summary>
+    private int PaneTextColumns(string windowId) =>
+        Math.Max(1, _paneScrolls.GetValueOrDefault(windowId) is { ViewportWidth: > 0 } panel
             ? panel.ViewportWidth
-            : WebImageColumns();
-        return Math.Clamp(width, 1, KittyGraphicsProtocol.RowColumnDiacritics.Length);
-    }
+            : WebImageColumns());
 
     /// <summary>
     /// Moves every index into a window's buffer at or past <paramref name="at"/> down by <paramref name="n"/> rows,

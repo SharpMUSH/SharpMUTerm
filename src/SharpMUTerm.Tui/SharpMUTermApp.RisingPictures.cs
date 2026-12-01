@@ -86,7 +86,7 @@ internal sealed partial class SharpMUTermApp
         var stamp = ShowTimestamps ? buffer[at].Stamp : null;
         var gutter = string.IsNullOrEmpty(stamp) ? "" : stamp + " ";
         var lead = line.RuleColor is null ? "" : "▌ ";
-        if (RisingPictureLayout.Lay(pieces, lead, gutter, InlineImageColumns(windowId)) is not { } segments)
+        if (RisingPictureLayout.Lay(pieces, lead, gutter, PaneTextColumns(windowId)) is not { } segments)
         {
             PicturesUnderTheLine(windowId, anchor, line, labels, arrived);
             return;
@@ -111,7 +111,9 @@ internal sealed partial class SharpMUTermApp
         var first = laid.FindIndex(l => l.ImageAnchor == anchor);
         buffer[at] = laid[first];
         buffer.InsertRange(at, laid.Take(first));
-        MoveIndices(windowId, at, first);
+
+        // A boundary at the line (a freeze point, the first line missed) stays before the rows standing above it.
+        MoveIndices(windowId, at + 1, first);
         var after = laid.Skip(first + 1).ToList();
         buffer.InsertRange(at + first + 1, after);
         MoveIndices(windowId, at + first + 1, after.Count);
