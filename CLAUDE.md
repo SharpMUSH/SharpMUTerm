@@ -1064,6 +1064,19 @@ fallbacks) for inline images/maps.
     cells (`MarkupFormatter.ToMarkupPieces`) so the picture replaces exactly the blanks; each following line
     takes its row while those columns are blank, and the first that is not ends the picture. The picture can
     land before its lower rows do, so a reservation remembers what arrived and draws the rest as they land.
+  - **A picture in the middle of a line of text sits in it, standing above it** (`RisingPictureLayout`,
+    `SharpMUTermApp.RisingPictures.cs`; F7 `pictures in a line, tallest (rows)`, `TextSettings.InlinePictureRows`, 2 by
+    default, 0 = under the line; the last line of the `mxp-image` view). A browser's inline image: the picture's last
+    row replaces its label on the line, its other rows go on pane lines inserted above, at the same column. **The
+    client sizes it, never the world**: the request's `W=`/`H=` are dropped and the picture is fitted to the setting's
+    rows. Laid out once, when every picture on the line has arrived or failed (`InlineImageHost.Load`'s `done`).
+    **Rows above a picture stand above the wrapped row it lands on**, so the line is wrapped by the framework's own
+    `MarkupParser.ParseLines` (each picture stood in for by plane-15 private-use characters, the timestamp gutter and
+    trigger rule included) and cut into pane lines before each wrapped row holding a picture taller than a row; the
+    spaces a cut broke at are dropped. A wrap whose rows do not match the line rune for rune, or that splits a picture,
+    puts the pictures under the line instead. The first cut keeps the line's anchor, `Plain` and stamp; its rows above
+    get a blank stamp so the gutter keeps them aligned. A line of only pictures, a box, or a line with reserved cells
+    is unchanged.
   - **Known and not fixed**: rows are sized to the pane when they arrive and are not re-laid out when it
     narrows, so a later split wraps them; a cell is assumed 8×16 px because the framework owns the input
     stream a `CSI 16 t` reply would arrive on; `ISMAP`/`ALIGN`/`HSPACE`/`VSPACE` are read and ignored.

@@ -117,6 +117,7 @@ internal sealed class InlineImageHost : IDisposable
     /// on the UI thread, with its index in <paramref name="requests"/>: a picture that fails delivers
     /// nothing, so the order alone does not say which one arrived. <paramref name="kitty"/> is asked on the UI thread, at delivery: it is the
     /// driver, and the transmit has to happen just before the rows that point at it are painted.
+    /// <paramref name="done"/>, if given, runs on the UI thread after the last picture has been delivered or has failed.
     /// </summary>
     /// <returns>False when the queue is full and nothing was started.</returns>
     public bool Load(
@@ -126,7 +127,8 @@ internal sealed class InlineImageHost : IDisposable
         Func<IGraphicsProtocol?> kitty,
         Action<int, IReadOnlyList<string>> deliver,
         int maxRows = InlineImageLayout.MaxRows,
-        ImageCellSize? cellSize = null)
+        ImageCellSize? cellSize = null,
+        Action? done = null)
     {
         ArgumentNullException.ThrowIfNull(requests);
         ArgumentNullException.ThrowIfNull(kitty);
@@ -162,6 +164,11 @@ internal sealed class InlineImageHost : IDisposable
                     {
                         _onUi(() => deliver(index, rows));
                     }
+                }
+
+                if (done is not null && !_cts.IsCancellationRequested)
+                {
+                    _onUi(done);
                 }
             }
             catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)

@@ -199,9 +199,12 @@ public class SixelOverlayTests
     // ---- In the app -----------------------------------------------------------------------------
 
     [Test]
-    public async Task InTheAppAPictureIsDrawnAsSixelOverItsHalfBlocks()
+    [Arguments(0, "80;80")]
+    [Arguments(2, "40;40")]
+    public async Task InTheAppAPictureIsDrawnAsSixelOverItsHalfBlocks(int inlineRows, string size)
     {
         var config = new AppConfiguration();
+        config.Text.InlinePictureRows = inlineRows;
         config.Worlds.Add(new WorldDefinition
         {
             Name = "Aetherfall",
@@ -231,7 +234,7 @@ public class SixelOverlayTests
         var row = grid.ToList().FindIndex(l => l.Contains('▀'));
         var column = grid[row].IndexOf('▀');
         await Assert.That(app.LastSixelOverlay).IsNotNull();
-        await Assert.That(app.LastSixelOverlay!).StartsWith($"{Esc}7{Esc}[{row + 1};{column + 1}H{Esc}P0;1;0q\"1;1;80;80");
+        await Assert.That(app.LastSixelOverlay!).StartsWith($"{Esc}7{Esc}[{row + 1};{column + 1}H{Esc}P0;1;0q\"1;1;{size}");
     }
 
     [Test]

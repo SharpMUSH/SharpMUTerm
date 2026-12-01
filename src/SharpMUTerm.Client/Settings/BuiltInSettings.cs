@@ -102,6 +102,11 @@ public static partial class BuiltInSettings
             Flag("detect-links", "detect links in output", LinksGroup,
                 c => c.Text.DetectLinks, (c, v) => c.Text.DetectLinks = v,
                 "make an http(s) address a world prints clickable", "url browser"),
+            Number("inline-picture-rows", "pictures in a line, tallest (rows)", 0, TextSettings.MaxInlinePictureRows,
+                LinksGroup,
+                c => c.Text.InlinePictureRows, (c, v) => c.Text.InlinePictureRows = v,
+                "how tall a picture in the middle of a line is drawn, standing above the line; 0 puts it under the line",
+                "image emoji picture inline size height"),
 
             new ListField(
                 MetersField,

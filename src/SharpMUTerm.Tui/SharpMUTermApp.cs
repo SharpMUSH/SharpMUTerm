@@ -1402,7 +1402,8 @@ internal sealed partial class SharpMUTermApp : IAsyncDisposable
         }
 
         // An MXP <IMAGE> in the main pane, through the real parser and the real pane path: the line's
-        // [image: …] link, and under it whatever this host settles on drawing. With no graphics that is
+        // [image: …] link, and under it whatever this host settles on drawing. The last line names one
+        // mid-sentence, which sits in the line and stands above it. With no graphics that is
         // the link alone; with SHARPMUTERM_GRAPHICS=halfblock it is the decoded picture as half-blocks.
         // Kitty needs a Kitty terminal, which a snapshot is not. The picture is a data: URI, so nothing
         // leaves the machine.
@@ -1414,6 +1415,7 @@ internal sealed partial class SharpMUTermApp : IAsyncDisposable
                 "\x1b[1zThe survey office has pinned up a map of the coast road:",
                 $"\x1b[1z<SEND \"look map\"><IMAGE \"{DemoImageDataUri}\" W=40c></SEND>",
                 "A clerk glances up from the ledger.",
+                $"\x1b[1zThe clerk says, \"That's the <IMAGE \"{DemoImageDataUri}\"> survey copy, mind the ink.\"",
             })
             {
                 mxp.Feed(text);
@@ -4673,8 +4675,9 @@ internal sealed partial class SharpMUTermApp : IAsyncDisposable
     /// A picture the server left cells for (<see cref="InlineImageRequest.Reserved"/>) is drawn in them:
     /// over its label and the blanks after it on this line, and over the same columns of the lines under
     /// it while those are blank (<see cref="ContinueReservedPictures"/>). That is a figure inside a box, and
-    /// drawing it anywhere else would push the box's edges apart. Any other picture is inserted under its
-    /// line and its label taken off the line (<see cref="PlaceInlinePicture"/>).
+    /// drawing it anywhere else would push the box's edges apart. A picture in the middle of a line of text
+    /// sits in the line in its label's place, standing above it (<see cref="LoadRisingPictures"/>). Any other
+    /// picture is inserted under its line and its label taken off the line (<see cref="PlaceInlinePicture"/>).
     /// </para>
     /// <para>
     /// Only live output loads pictures. A restored line comes back as its link: fetching every
@@ -4756,7 +4759,12 @@ internal sealed partial class SharpMUTermApp : IAsyncDisposable
         AppendWindowLine(windowId, markup, stamp, anchor, pictures, line);
 
         IGraphicsProtocol? Kitty() => WebGraphicsSurface().CanPlaceKitty ? _system.ConsoleDriver as IGraphicsProtocol : null;
-        if (anchor != 0)
+        if (anchor != 0 && pictures is null && PicturesRiseIn(line, inline)
+            && inline.All(label => BoxEdgesAround(line, label) is null))
+        {
+            LoadRisingPictures(windowId, anchor, line, inline, presentation, Kitty);
+        }
+        else if (anchor != 0)
         {
             var edges = inline.Count == 1 ? BoxEdgesAround(line, inline[0]) : null;
             var shown = new InlinePictureLine(line, inline, edges);
@@ -5081,12 +5089,52 @@ internal sealed partial class SharpMUTermApp : IAsyncDisposable
     /// wraps, and a wrapped placeholder row is a picture cut in strips. Bounded by the Kitty diacritic
     /// table, which numbers at most that many columns.
     /// </summary>
-    private int InlineImageColumns(string windowId)
-    {
-        var width = _paneScrolls.GetValueOrDefault(windowId) is { ViewportWidth: > 0 } panel
+    private int InlineImageColumns(string windowId) =>
+        Math.Min(PaneTextColumns(windowId), KittyGraphicsProtocol.RowColumnDiacritics.Length);
+
+    /// <summary>How many cells wide a window's text is laid out, with no cap for what a picture can be.</summary>
+    private int PaneTextColumns(string windowId) =>
+        Math.Max(1, _paneScrolls.GetValueOrDefault(windowId) is { ViewportWidth: > 0 } panel
             ? panel.ViewportWidth
-            : WebImageColumns();
-        return Math.Clamp(width, 1, KittyGraphicsProtocol.RowColumnDiacritics.Length);
+            : WebImageColumns());
+
+    /// <summary>
+    /// Moves every index into a window's buffer at or past <paramref name="at"/> down by <paramref name="n"/> rows,
+    /// for rows just inserted there: the freeze point, the away and missed boundaries, and the away and search bars.
+    /// </summary>
+    private void MoveIndices(string windowId, int at, int n)
+    {
+        static int Moved(int index, int at, int n) => index >= at ? index + n : index;
+
+        if (_freezePoints.TryGetValue(windowId, out var freeze))
+        {
+            _freezePoints[windowId] = Moved(freeze, at, n);
+        }
+
+        if (_awayPending.TryGetValue(windowId, out var pending))
+        {
+            _awayPending[windowId] = Moved(pending, at, n);
+        }
+
+        if (_awayBoundary.TryGetValue(windowId, out var boundary))
+        {
+            _awayBoundary[windowId] = Moved(boundary, at, n);
+        }
+
+        if (_missedFrom.TryGetValue(windowId, out var missed))
+        {
+            _missedFrom[windowId] = Moved(missed, at, n);
+        }
+
+        if (_awayMarks.TryGetValue(windowId, out var mark))
+        {
+            mark.Index = Moved(mark.Index, at, n);
+        }
+
+        if (_searchMark is { } search && string.Equals(search.WindowId, windowId, StringComparison.Ordinal))
+        {
+            _searchMark = (windowId, Moved(search.Index, at, n));
+        }
     }
 
     /// <summary>
@@ -5138,38 +5186,7 @@ internal sealed partial class SharpMUTermApp : IAsyncDisposable
 
         var n = rows.Count;
         buffer.InsertRange(at, rows.Select(row => new PaneLine(row, ImageAnchor: -anchor)));
-
-        static int Moved(int index, int at, int n) => index >= at ? index + n : index;
-
-        if (_freezePoints.TryGetValue(windowId, out var freeze))
-        {
-            _freezePoints[windowId] = Moved(freeze, at, n);
-        }
-
-        if (_awayPending.TryGetValue(windowId, out var pending))
-        {
-            _awayPending[windowId] = Moved(pending, at, n);
-        }
-
-        if (_awayBoundary.TryGetValue(windowId, out var boundary))
-        {
-            _awayBoundary[windowId] = Moved(boundary, at, n);
-        }
-
-        if (_missedFrom.TryGetValue(windowId, out var missed))
-        {
-            _missedFrom[windowId] = Moved(missed, at, n);
-        }
-
-        if (_awayMarks.TryGetValue(windowId, out var mark))
-        {
-            mark.Index = Moved(mark.Index, at, n);
-        }
-
-        if (_searchMark is { } search && string.Equals(search.WindowId, windowId, StringComparison.Ordinal))
-        {
-            _searchMark = (windowId, Moved(search.Index, at, n));
-        }
+        MoveIndices(windowId, at, n);
 
         // The common case is a picture under the newest line of a live pane: append, as a line would.
         // Anywhere else the rows went mid-buffer, or the caller changed a line already painted, and the
