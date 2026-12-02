@@ -252,7 +252,11 @@ fallbacks) for inline images/maps.
     callbacks raise `MspChanged`.
   - **A trigger can play a local sound** (`TriggerActions.Sound`; Core `TriggerSound`, `WorldSession.SoundRequested`; Tui
     `PlayTriggerSound` in `SharpMUTermApp.Sound.cs`; F2 `sound`, field 11, `TextRule.Sound`; the window's list editor adds
-    Choose… and Play, `SettingsForm.PlaySound`). A full path or `~/…` with one of `MediaCache.Extensions`, nothing fetched.
+    Choose… and Play, `SettingsForm.PlaySound`). A full path or `~/…` with one of `MediaCache.Extensions`, nothing fetched,
+    or a **built-in sound by name** (`BuiltInSounds`, Core: Kenney's Interface Sounds 1.0, 100 OGGs, CC0, embedded as
+    `sound/<name>` resources, `Media/Sounds/README.md`). A name is looked up whole, ignoring case, never made a path; it is
+    played from memory through `IAudioOutput.Play(Stream, name, start)`, so nothing is written to disk and every package
+    has it. The field's `Suggest` is the names: F2's dropdown (`DeclaredFields.Item`), the window's editable combo.
     It goes straight to the device, not through a `MediaQueue` (no server rules apply), at master × sound level; F7's
     `game sound` does not silence it (that is the world's), ⌃P ▸ Mute does. One voice per file: a repeat restarts it. A
     missing or unplayable file is said once a run in the message log. F2's editor folds `set` onto its heading row only

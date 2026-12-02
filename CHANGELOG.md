@@ -19,6 +19,9 @@ and a release's notes are its section. The procedure is in [`docs/RELEASING.md`]
   levels even when the line is gagged, stays on when F7's **game sound** (the world's own sounds) is off, and is
   silenced by Ctrl+P ▸ Mute sound. A rule that matches again while its sound is playing starts it over. Rules with a
   sound show ♪ in F2's list, and a MUSHclient import keeps a trigger's sound when the file is on this computer.
+- The client comes with 100 short sounds a trigger can play by name, such as `confirmation_001` or `glass_002`: Kenney's
+  Interface Sounds (kenney.nl), which Kenney released into the public domain. F2 ▸ **sound** lists them as you type, the
+  window's sound field lists them all, and a full path to your own file still works.
 
 ## [0.3.10] - 2026-11-30
 

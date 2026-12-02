@@ -35,11 +35,13 @@ public class TriggerSoundTests
 
     [Test]
     [Arguments("bell.wav")]
+    [Arguments("bell")]
+    [Arguments("glass_001.ogg")]
     [Arguments("sounds/bell.wav")]
     [Arguments("https://example.com/bell.wav")]
     [Arguments("file:///tmp/bell.wav")]
     public async Task ARelativePathOrAnAddressIsRefused(string source) =>
-        await Assert.That(TriggerSound.Problem(source)).IsEqualTo("use a full path to a sound file on this computer");
+        await Assert.That(TriggerSound.Problem(source)).IsEqualTo("name a built-in sound, or use a full path to a sound file on this computer");
 
     [Test]
     [Arguments(@"\\attacker.example\share\bell.wav")]
@@ -50,7 +52,7 @@ public class TriggerSoundTests
     {
         await Assert.That(TriggerSound.IsNetworkPath(source)).IsTrue();
         await Assert.That(TriggerSound.Resolve(source)).IsNull();
-        await Assert.That(TriggerSound.Problem(source)).IsEqualTo("use a full path to a sound file on this computer");
+        await Assert.That(TriggerSound.Problem(source)).IsEqualTo("name a built-in sound, or use a full path to a sound file on this computer");
     }
 
     [Test]

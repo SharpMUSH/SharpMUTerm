@@ -205,6 +205,19 @@ public class SoundTests
             return voice;
         }
 
+        /// <summary>The bytes of every sound played from memory, by name.</summary>
+        public Dictionary<string, long> Read { get; } = new();
+
+        public IAudioVoice? Play(Stream sound, string name, AudioStart start)
+        {
+            using (sound)
+            {
+                Read[name] = sound.Length;
+            }
+
+            return Play(name, start);
+        }
+
         public void Dispose()
         {
         }
@@ -284,6 +297,24 @@ public class SoundTests
         {
             File.Delete(file);
         }
+    }
+
+    [Test]
+    public async Task ABuiltInSoundIsPlayedFromMemoryByName()
+    {
+        await using var rig = await OpenWithSoundTrigger("Confirmation_001", configure: c => c.Sound.SoundVolume = 50);
+
+        rig.Wire.Receive("A bell rings.\r\n");
+        await Until(() => rig.Audio.Played.Count > 0);
+
+        await Assert.That(rig.Audio.Played).IsEquivalentTo(new[] { "confirmation_001.ogg" });
+        await Assert.That(rig.Audio.Read["confirmation_001.ogg"]).IsGreaterThan(1000);
+        await Assert.That(rig.Audio.Voices[0].Volume).IsEqualTo(0.5f);
+
+        rig.Wire.Receive("Another bell.\r\n");
+        await Until(() => rig.Audio.Played.Count > 1);
+        await Assert.That(rig.Audio.Voices[0].Disposed).IsTrue();
+        await Assert.That(rig.App.TriggerSoundsPlaying).IsEqualTo(1);
     }
 
     [Test]

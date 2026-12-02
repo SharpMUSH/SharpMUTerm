@@ -1,6 +1,7 @@
 using SharpMUTerm.Client.Contributions;
 using SharpMUTerm.Core.Automation;
 using SharpMUTerm.Core.Configuration;
+using SharpMUTerm.Core.Media;
 using SharpMUTerm.Core.Text;
 
 namespace SharpMUTerm.Client.Settings;
@@ -175,8 +176,12 @@ public static partial class BuiltInSettings
                     "send this to the game; $1..$9 insert captures", NewTrigger, "send command reply"),
                 ItemText<Trigger>("sound", "sound", TextRule.Sound, ActionsGroup,
                     (_, t) => t.Actions.Sound, (_, t, v) => t.Actions.Sound = v,
-                    "a sound file to play: a full path to a .wav, .mp3, .ogg or .flac", NewTrigger,
-                    "audio play noise beep wav mp3 ogg flac file"),
+                    "a sound to play: a built-in one by name (" + BuiltInSounds.Credit + "), or a full path to a .wav, .mp3, .ogg or .flac",
+                    NewTrigger,
+                    "audio play noise beep chime wav mp3 ogg flac file kenney") with
+                {
+                    Suggest = (_, _) => BuiltInSounds.Names,
+                },
                 new TextField("script", "script", Help: "a Lua function to call")
                 {
                     Group = ActionsGroup,

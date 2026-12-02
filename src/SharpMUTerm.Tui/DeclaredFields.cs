@@ -114,6 +114,7 @@ internal static class DeclaredFields
                     TextRule.Lines => ScreenField.Lines(field.Label, () => Get() ?? string.Empty, v => Set(v)),
                     TextRule.Window => ScreenField.WindowName(
                         field.Label, () => Get() ?? string.Empty, v => Set(v), known ?? Array.Empty<string>()),
+                    TextRule.Sound => Screen(field, target) with { Choices = known is { Count: > 0 } ? known : null },
                     _ => Screen(field, target),
                 };
             }

@@ -107,43 +107,59 @@ internal sealed partial class SharpMUTermApp
         }
     }
 
-    /// <summary>Starts a trigger sound: the path it played, or why it did not (null and null when there is no device).</summary>
+    /// <summary>
+    /// Starts a trigger sound: what it played (a path, or a built-in sound's name), or why it did not (null and null when
+    /// there is no device).
+    /// </summary>
     private (string? Path, string? Problem) StartTriggerSound(string source)
     {
-        if (TriggerSound.Problem(source, mustExist: false) is not null || TriggerSound.Resolve(source) is not { } path)
+        var builtIn = BuiltInSounds.Find(source);
+        string key;
+        if (builtIn is not null)
         {
-            return (null, "it is not a full path to a sound file");
+            key = builtIn;
         }
-
-        if (!File.Exists(path))
+        else if (TriggerSound.Problem(source, mustExist: false) is not null || TriggerSound.Resolve(source) is not { } path)
+        {
+            return (null, "it is not a built-in sound or a full path to a sound file");
+        }
+        else if (!File.Exists(path))
         {
             return (null, "there is no file there");
+        }
+        else
+        {
+            key = path;
         }
 
         if (OpenAudio() is not { } output)
         {
-            return (path, null);
+            return (key, null);
         }
 
-        if (_triggerVoices.Remove(path, out var playing))
+        if (_triggerVoices.Remove(key, out var playing))
         {
             playing.Dispose();
         }
 
-        if (output.Play(path, new AudioStart(TriggerSoundVolume(), 1, TimeSpan.Zero, null, TimeSpan.Zero, TimeSpan.Zero)) is not { } voice)
+        var start = new AudioStart(TriggerSoundVolume(), 1, TimeSpan.Zero, null, TimeSpan.Zero, TimeSpan.Zero);
+        var voice = builtIn is null
+            ? output.Play(key, start)
+            : BuiltInSounds.Open(builtIn) is { } sound ? output.Play(sound, builtIn + BuiltInSounds.Extension, start) : null;
+        if (voice is null)
         {
             return (null, "it could not be played");
         }
 
-        _triggerVoices[path] = voice;
+        _triggerVoices[key] = voice;
         voice.Ended += (_, _) => OnUiThread(() =>
         {
-            if (_triggerVoices.TryGetValue(path, out var current) && ReferenceEquals(current, voice))
+            if (_triggerVoices.TryGetValue(key, out var current) && ReferenceEquals(current, voice))
             {
-                _triggerVoices.Remove(path);
+                _triggerVoices.Remove(key);
             }
         });
-        return (path, null);
+        return (key, null);
     }
 
     /// <summary>Says once a run that a trigger's sound could not be played, in the message log.</summary>
