@@ -173,6 +173,10 @@ public static partial class BuiltInSettings
                 ItemText<Trigger>("respond", "respond", TextRule.Template, ActionsGroup,
                     (_, t) => t.Actions.SendResponse, (_, t, v) => t.Actions.SendResponse = v,
                     "send this to the game; $1..$9 insert captures", NewTrigger, "send command reply"),
+                ItemText<Trigger>("sound", "sound", TextRule.Sound, ActionsGroup,
+                    (_, t) => t.Actions.Sound, (_, t, v) => t.Actions.Sound = v,
+                    "a sound file to play: a full path to a .wav, .mp3, .ogg or .flac", NewTrigger,
+                    "audio play noise beep wav mp3 ogg flac file"),
                 new TextField("script", "script", Help: "a Lua function to call")
                 {
                     Group = ActionsGroup,

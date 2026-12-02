@@ -40,6 +40,7 @@ internal sealed partial class SharpMUTermApp
     {
         session.PlaysMedia = CanPlaySound && _config.Sound.Enabled;
         session.MediaReceived += (_, command) => OnUiThread(() => OnMedia(session, command));
+        session.SoundRequested += (_, file) => OnUiThread(() => PlayTriggerSound(session, file));
         session.StateChanged += (_, e) =>
         {
             if (e.State is ConnectionState.Disconnected or ConnectionState.Faulted)
@@ -63,6 +64,108 @@ internal sealed partial class SharpMUTermApp
             Caption(session, play.Request);
         }
     }
+
+    /// <summary>
+    /// Plays a matched trigger's sound (<see cref="SharpMUTerm.Core.Automation.TriggerActions.Sound"/>). It is the player's
+    /// own sound, not the game's, so F7's <c>game sound</c> switch does not silence it; the master and sound levels and ⌃P ▸
+    /// Mute do. The same file asked for again while it plays starts over rather than piling up, so a burst of matching
+    /// lines is one sound. A file that cannot be found or played is said once a run in the message log.
+    /// </summary>
+    private void PlayTriggerSound(WorldSession session, string source)
+    {
+        if (_muted)
+        {
+            return;
+        }
+
+        switch (StartTriggerSound(source))
+        {
+            case (null, { } problem):
+                SoundProblem(session, source, problem);
+                break;
+            case ({ } path, null) when _config.Sound.Captions:
+                Caption(session, new MediaRequest(path));
+                break;
+        }
+    }
+
+    /// <summary>
+    /// The settings window's Play beside a trigger's sound: the same file at the same level a match would play it, said on
+    /// the status row when it cannot be.
+    /// </summary>
+    private void PreviewTriggerSound(string source)
+    {
+        if (_muted)
+        {
+            Notice("muted: ⌃P ▸ Unmute sound to hear it.", MessageSeverity.Info, source: SharpMUTerm.Client.Chrome.NoticeModel.Sources.Sound);
+            return;
+        }
+
+        if (StartTriggerSound(source) is (null, { } problem))
+        {
+            Notice($"{TriggerSound.Caption(source)} not played — {problem}.", MessageSeverity.Info, source: SharpMUTerm.Client.Chrome.NoticeModel.Sources.Sound);
+        }
+    }
+
+    /// <summary>Starts a trigger sound: the path it played, or why it did not (null and null when there is no device).</summary>
+    private (string? Path, string? Problem) StartTriggerSound(string source)
+    {
+        if (TriggerSound.Problem(source, mustExist: false) is not null || TriggerSound.Resolve(source) is not { } path)
+        {
+            return (null, "it is not a full path to a sound file");
+        }
+
+        if (!File.Exists(path))
+        {
+            return (null, "there is no file there");
+        }
+
+        if (OpenAudio() is not { } output)
+        {
+            return (path, null);
+        }
+
+        if (_triggerVoices.Remove(path, out var playing))
+        {
+            playing.Dispose();
+        }
+
+        var sound = _config.Sound;
+        var volume = Math.Clamp(sound.MasterVolume, 0, 100) / 100f * Math.Clamp(sound.SoundVolume, 0, 100) / 100f;
+        if (output.Play(path, new AudioStart(volume, 1, TimeSpan.Zero, null, TimeSpan.Zero, TimeSpan.Zero)) is not { } voice)
+        {
+            return (null, "it could not be played");
+        }
+
+        _triggerVoices[path] = voice;
+        voice.Ended += (_, _) => OnUiThread(() =>
+        {
+            if (_triggerVoices.TryGetValue(path, out var current) && ReferenceEquals(current, voice))
+            {
+                _triggerVoices.Remove(path);
+            }
+        });
+        return (path, null);
+    }
+
+    /// <summary>Says once a run that a trigger's sound could not be played, in the message log.</summary>
+    private void SoundProblem(WorldSession session, string source, string problem)
+    {
+        if (_soundProblems.Add(source))
+        {
+            _messages.Record(_time.GetUtcNow(), MessageSeverity.Info,
+                $"trigger sound {TriggerSound.Caption(source)} not played — {problem}", SessionTitle(session));
+        }
+    }
+
+    /// <summary>The trigger sounds playing, by file: one voice a file, so a repeat restarts it.</summary>
+    private readonly Dictionary<string, IAudioVoice> _triggerVoices = new(StringComparer.Ordinal);
+
+    /// <summary>The trigger sounds already said not to play this run.</summary>
+    private readonly HashSet<string> _soundProblems = new(StringComparer.Ordinal);
+
+    /// <summary>Test seam: how many trigger sounds are playing.</summary>
+    internal int TriggerSoundsPlaying => _triggerVoices.Count;
 
     private MediaQueue? QueueFor(WorldSession session)
     {
@@ -137,6 +240,16 @@ internal sealed partial class SharpMUTermApp
     {
         _muted = muted;
         ApplySoundMix();
+        if (muted)
+        {
+            foreach (var voice in _triggerVoices.Values)
+            {
+                voice.Dispose();
+            }
+
+            _triggerVoices.Clear();
+        }
+
         Notice(muted ? "muted." : "on.", MessageSeverity.Info, source: SharpMUTerm.Client.Chrome.NoticeModel.Sources.Sound);
         RefreshStatusBar();
     }
@@ -157,6 +270,12 @@ internal sealed partial class SharpMUTermApp
         }
 
         _queues.Clear();
+        foreach (var voice in _triggerVoices.Values)
+        {
+            voice.Dispose();
+        }
+
+        _triggerVoices.Clear();
         (_audio as IDisposable)?.Dispose();
         _audio = null;
     }

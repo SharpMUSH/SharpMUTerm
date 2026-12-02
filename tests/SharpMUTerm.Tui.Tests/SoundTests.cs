@@ -231,9 +231,98 @@ public class SoundTests
             {
             }
 
-            public void Dispose()
-            {
-            }
+            public bool Disposed { get; private set; }
+
+            public void Dispose() => Disposed = true;
         }
+    }
+
+    /// <summary>A rig whose character lists one set holding a rule that plays <paramref name="sound"/> on "bell".</summary>
+    private static Task<Rig> OpenWithSoundTrigger(string? sound, bool device = true, bool gag = false, Action<AppConfiguration>? configure = null) =>
+        Open(device, config =>
+        {
+            config.TriggerSets.Add(new SharpMUTerm.Core.Configuration.TriggerSet
+            {
+                Name = "Sounds",
+                Triggers =
+                {
+                    new SharpMUTerm.Core.Automation.Trigger
+                    {
+                        Name = "bell",
+                        Pattern = "bell",
+                        MatchType = SharpMUTerm.Core.Automation.TriggerMatchType.Contains,
+                        Actions = { Sound = sound, Gag = gag },
+                    },
+                },
+            });
+            config.Worlds[0].Characters[0].TriggerSets.Add("Sounds");
+            configure?.Invoke(config);
+        });
+
+    [Test]
+    public async Task ATriggersSoundPlaysWhenItMatchesEvenWhenTheLineIsGagged()
+    {
+        var file = Path.Combine(Path.GetTempPath(), $"sharpmuterm-trigger-{Guid.NewGuid():N}.wav");
+        File.WriteAllBytes(file, [0x52, 0x49, 0x46, 0x46]);
+        try
+        {
+            await using var rig = await OpenWithSoundTrigger(file, gag: true, configure: c => c.Sound.SoundVolume = 50);
+
+            rig.Wire.Receive("A bell rings.\r\n");
+            await Until(() => rig.Audio.Played.Count > 0);
+
+            await Assert.That(rig.Audio.Played).IsEquivalentTo(new[] { Path.GetFullPath(file) });
+            await Assert.That(rig.Audio.Voices[0].Volume).IsEqualTo(0.5f);
+
+            // Matched again while it plays: it starts over, it does not pile up.
+            rig.Wire.Receive("Another bell.\r\n");
+            await Until(() => rig.Audio.Played.Count > 1);
+            await Assert.That(rig.Audio.Voices[0].Disposed).IsTrue();
+            await Assert.That(rig.App.TriggerSoundsPlaying).IsEqualTo(1);
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
+    [Test]
+    public async Task ATriggersSoundIsTheirsSoGameSoundOffDoesNotSilenceItButMuteDoes()
+    {
+        var file = Path.Combine(Path.GetTempPath(), $"sharpmuterm-trigger-{Guid.NewGuid():N}.ogg");
+        File.WriteAllBytes(file, [0x4f, 0x67, 0x67, 0x53]);
+        try
+        {
+            await using var rig = await OpenWithSoundTrigger(file, configure: c => c.Sound.Enabled = false);
+
+            rig.Wire.Receive("bell\r\n");
+            await Until(() => rig.Audio.Played.Count > 0);
+            await Assert.That(rig.Audio.Played.Count).IsEqualTo(1);
+
+            rig.App.DispatchCommand("term:mute");
+            await Assert.That(rig.Audio.Voices[0].Disposed).IsTrue();
+            rig.Wire.Receive("bell\r\n");
+            await Task.Delay(100);
+            await Assert.That(rig.Audio.Played.Count).IsEqualTo(1);
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
+    [Test]
+    public async Task AMissingSoundFileIsSaidOnceAndPlaysNothing()
+    {
+        var missing = Path.Combine(Path.GetTempPath(), $"sharpmuterm-gone-{Guid.NewGuid():N}.wav");
+        await using var rig = await OpenWithSoundTrigger(missing);
+
+        rig.Wire.Receive("bell\r\n");
+        rig.Wire.Receive("bell\r\n");
+        await Until(() => rig.App.Messages.Entries.Any(e => e.Text.Contains("trigger sound", StringComparison.Ordinal)));
+        await Task.Delay(50);
+
+        await Assert.That(rig.Audio.Played).IsEmpty();
+        await Assert.That(rig.App.Messages.Entries.Count(e => e.Text.Contains("trigger sound", StringComparison.Ordinal))).IsEqualTo(1);
     }
 }

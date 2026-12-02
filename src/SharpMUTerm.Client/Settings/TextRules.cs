@@ -56,6 +56,12 @@ public enum TextRule
     Image,
 
     /// <summary>
+    /// A trigger's sound (<see cref="Core.Media.TriggerSound"/>): blank for none, else a full path to a sound file that
+    /// exists; trimmed, and stored as null when blank.
+    /// </summary>
+    Sound,
+
+    /// <summary>
     /// A world's WebSocket path (<see cref="Core.Transport.WebSocketAddress.IsPath"/>): blank for telnet, stored as null;
     /// else starting with <c>/</c>; trimmed.
     /// </summary>
@@ -97,6 +103,7 @@ public static class TextRules
                 $"{field.Label} cannot contain control characters",
             TextRule.Pattern when !string.IsNullOrWhiteSpace(text) => PatternError(text),
             TextRule.Image => Core.Avatars.AvatarSource.Problem(text),
+            TextRule.Sound => Core.Media.TriggerSound.Problem(text),
             TextRule.ScrollTail => Core.Configuration.ScrollTail.Problem(text),
             TextRule.WebSocketPath when !string.IsNullOrWhiteSpace(text) && !Core.Transport.WebSocketAddress.IsPath(text.Trim()) =>
                 $"{field.Label} starts with / and holds no spaces or characters past ASCII",

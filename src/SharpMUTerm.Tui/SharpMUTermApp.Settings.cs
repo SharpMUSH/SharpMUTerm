@@ -228,6 +228,7 @@ internal sealed partial class SharpMUTermApp
             Packages = PackageManager,
             Selections = _listSelections,
             PictureCropped = (source, crop) => OnUiThread(() => ChooseAvatarCrop(source, crop)),
+            PlaySound = CanPlaySound ? source => OnUiThread(() => PreviewTriggerSound(source)) : null,
             Theme = () => _theme.Clone(),
             BesideOutput = item is Trigger,
             WorldNotes = WorldNotesNow(),

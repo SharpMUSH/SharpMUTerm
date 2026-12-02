@@ -102,6 +102,12 @@ internal static class TriggersScreenRenderer
     /// </summary>
     internal const int MatchTypeField = 10;
 
+    /// <summary>
+    /// The sound file the rule plays (<see cref="TriggerActions.Sound"/>), appended for the reason <see cref="SetField"/>
+    /// was; the editor draws it with the actions, under the script.
+    /// </summary>
+    internal const int SoundField = 11;
+
     /// <summary>The words the match field offers, in the order <see cref="TriggerPatterns.Offered"/> gives.</summary>
     internal static IReadOnlyList<string> MatchTypeNames => BuiltInSettings.MatchTypeNames;
 
@@ -114,7 +120,7 @@ internal static class TriggersScreenRenderer
     /// own order is the window's grouping; this is the cell screen's.
     /// </summary>
     internal static IReadOnlyList<string> RowFieldOrder { get; } =
-        ["name", "pattern", "route", "fg", "bg", "attributes", "rewrite", "respond", "script", "set", "match"];
+        ["name", "pattern", "route", "fg", "bg", "attributes", "rewrite", "respond", "script", "set", "match", "sound"];
 
     /// <summary>The editor pane's check boxes by declared id, in the order the pane draws them.</summary>
     internal static IReadOnlyList<string> EditorFieldOrder { get; } = ["gag", "stop", "case", "alert"];
@@ -512,6 +518,7 @@ internal static class TriggersScreenRenderer
         ("R", "respond"),
         (Glyphs.Capture, "routed"),
         ("ƒ", "script"),
+        ("♪", "sound"),
     };
 
     /// <summary>
@@ -661,6 +668,11 @@ internal static class TriggersScreenRenderer
             flags.Add("ƒ");
         }
 
+        if (!string.IsNullOrEmpty(actions.Sound))
+        {
+            flags.Add("♪");
+        }
+
         return flags.Count == 0 ? "—" : string.Join(" ", flags);
     }
 
@@ -686,6 +698,7 @@ internal static class TriggersScreenRenderer
         var response = cursor.EditOn(0, index, ResponseField);
         var script = cursor.EditOn(0, index, ScriptField);
         var match = cursor.EditOn(0, index, MatchTypeField);
+        var sound = cursor.EditOn(0, index, SoundField);
 
         // What the live test and the regex line read: the buffers while they are open, so both follow the
         // keystroke rather than the last commit.
@@ -779,6 +792,7 @@ internal static class TriggersScreenRenderer
         lines.Add(ActionRow("rewrite", trigger.Actions.Rewrite, rewrite));
         lines.Add(ActionRow("respond", trigger.Actions.SendResponse, response));
         lines.Add(ActionRow("script", trigger.Actions.ScriptCallback, script));
+        lines.Add(ActionRow("sound", trigger.Actions.Sound, sound));
         lines.Add(string.Empty);
 
         // The four rows below are real booleans on the trigger, and are the editor pane's navigable
@@ -790,6 +804,14 @@ internal static class TriggersScreenRenderer
             Checkbox("case sensitive", trigger.CaseSensitive), cursor.IsOn(1, 2), width));
         lines.Add(ScreenChrome.Cursor(
             Checkbox("alert me when away", trigger.Actions.Alert), cursor.IsOn(1, 3), width));
+
+        // A pane too short for every row even without its blanks (24 rows, with the sound row) draws the set on its
+        // heading's row, as the match kind is: one row given back, and only where it is needed, so a taller pane is as it was.
+        if (height > 0 && lines.Count(l => l.Length > 0) > height && lines.IndexOf("[dim]set[/]") is var heading and >= 0)
+        {
+            lines[heading] = $"[dim]set[/]  {lines[heading + 1].TrimStart()}";
+            lines.RemoveAt(heading + 1);
+        }
 
         // Compacted before the dropdown is laid over it, not after: the overlay replaces rows by index,
         // so dropping a blank underneath it afterwards would slide the list off the field it belongs to.

@@ -555,6 +555,9 @@ public class TriggerSetManagementTests
         await Assert.That(edit.Field).IsEqualTo(TriggersScreenRenderer.MatchTypeField);
         await Assert.That(edit.Text).IsEqualTo("regular expression");
 
+        session.Handle(Key(ConsoleKey.Tab)); // then the sound, appended after it
+        await Assert.That(session.Focus().Edit!.Value.Field).IsEqualTo(TriggersScreenRenderer.SoundField);
+
         session.Handle(Key(ConsoleKey.Tab)); // and wraps to field 0 of the same rule
         edit = session.Focus().Edit!.Value;
         await Assert.That(edit.Field).IsEqualTo(TriggersScreenRenderer.NameField);

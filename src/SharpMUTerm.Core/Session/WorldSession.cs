@@ -1105,7 +1105,26 @@ public sealed class WorldSession : IAsyncDisposable
         {
             AttentionRequested?.Invoke(this, new AttentionEventArgs(why, shown.Text));
         }
+
+        // Each matched rule's sound, once per file: two rules naming the same file are one sound. Gagged or not, like the
+        // alert above: the rule asked.
+        if (SoundRequested is { } playSound)
+        {
+            foreach (var file in result.Matched
+                .Select(t => t.Actions.Sound)
+                .Where(f => !string.IsNullOrWhiteSpace(f))
+                .Distinct(StringComparer.Ordinal))
+            {
+                playSound(this, file!);
+            }
+        }
     }
+
+    /// <summary>
+    /// Raised on the read loop with a matched trigger's <see cref="TriggerActions.Sound"/>. Whether and how it plays — a
+    /// device, the mute, the level — is the host's to decide.
+    /// </summary>
+    public event EventHandler<string>? SoundRequested;
 
     /// <summary>
     /// Raised on the read loop when a line asks for the player's attention: a trigger marked <c>alert</c> matched,

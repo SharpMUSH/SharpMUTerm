@@ -192,12 +192,33 @@ public static class MushclientImport
         }
 
         var gag = ImportText.Flag(element, "omit_from_output");
-        if (send.Length == 0 && !gag)
+
+        // A sound is kept only when it is a file this client can play on this computer: a MUSHclient set is usually a
+        // Windows path, and a sound that is not there would be a rule that silently does nothing.
+        var soundFile = ImportText.Attr(element, "sound") is { Length: > 0 } named && !named.StartsWith('(')
+            ? named.Trim()
+            : null;
+        string? sound = null;
+        string? soundProblem = null;
+        if (soundFile is not null)
+        {
+            soundProblem = Media.TriggerSound.Problem(soundFile);
+            sound = soundProblem is null ? soundFile : null;
+        }
+
+        if (send.Length == 0 && !gag && sound is null)
         {
             result.Skip("trigger", name, ImportText.Attr(element, "script") is { Length: > 0 }
                 ? "it only calls a script function, which is never imported"
-                : "it does nothing this client can import (colours or sounds only)");
+                : soundProblem is not null
+                    ? "it only plays a sound, and that file is not one this computer can play"
+                    : "it does nothing this client can import (colours only)");
             return;
+        }
+
+        if (soundProblem is not null)
+        {
+            result.Skip("part", name, $"its sound {Media.TriggerSound.Caption(soundFile!)} was left out: that file is not one this computer can play");
         }
 
         if (ImportText.Attr(element, "script") is { Length: > 0 } function)
@@ -213,7 +234,7 @@ public static class MushclientImport
             Enabled = ImportText.Flag(element, "enabled", fallback: true),
             CaseSensitive = !ImportText.Flag(element, "ignore_case"),
             StopProcessing = !ImportText.Flag(element, "keep_evaluating"),
-            Actions = { Gag = gag, SendResponse = send.Length > 0 ? send : null },
+            Actions = { Gag = gag, SendResponse = send.Length > 0 ? send : null, Sound = sound },
         });
     }
 
