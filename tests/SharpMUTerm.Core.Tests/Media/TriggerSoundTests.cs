@@ -42,6 +42,26 @@ public class TriggerSoundTests
         await Assert.That(TriggerSound.Problem(source)).IsEqualTo("use a full path to a sound file on this computer");
 
     [Test]
+    [Arguments(@"\\attacker.example\share\bell.wav")]
+    [Arguments("//attacker.example/share/bell.wav")]
+    [Arguments(@"\\?\UNC\attacker.example\share\bell.wav")]
+    [Arguments(@"\\.\UNC\attacker.example\share\bell.wav")]
+    public async Task APathOnAnotherMachineIsRefusedBeforeTheFileSystemIsAsked(string source)
+    {
+        await Assert.That(TriggerSound.IsNetworkPath(source)).IsTrue();
+        await Assert.That(TriggerSound.Resolve(source)).IsNull();
+        await Assert.That(TriggerSound.Problem(source)).IsEqualTo("use a full path to a sound file on this computer");
+    }
+
+    [Test]
+    [Arguments(@"C:\Sounds\bell.wav")]
+    [Arguments(@"\\?\C:\Sounds\bell.wav")]
+    [Arguments("/home/corvid/bell.wav")]
+    [Arguments("~/bell.wav")]
+    public async Task ALocalPathIsNotANetworkPath(string source) =>
+        await Assert.That(TriggerSound.IsNetworkPath(source)).IsFalse();
+
+    [Test]
     public async Task AFileThatIsNotASoundOrIsNotThereIsRefused()
     {
         var picture = Path.Combine(Path.GetTempPath(), "bell.png");
@@ -101,6 +121,7 @@ public class TriggerSoundTests
                   <trigger enabled="y" match="*gong*" sound="C:\Sounds\gong-{Guid.NewGuid():N}.wav"></trigger>
                   <trigger enabled="y" match="*drum*" sound="C:\Sounds\drum-{Guid.NewGuid():N}.wav"><send>dance</send></trigger>
                   <trigger enabled="y" match="*hush*" sound="(No sound)"><send>shh</send></trigger>
+                  <trigger enabled="y" match="*blank*" sound="   "></trigger>
                 </triggers></muclient>
                 """;
             var (result, problem) = MushclientImport.Parse(xml, "sounds.mcl");
@@ -114,6 +135,10 @@ public class TriggerSoundTests
             await Assert.That(triggers[2].Actions.Sound).IsNull();
             await Assert.That(result.Skipped.Any(s => s.Name == "*gong*" && s.Reason.Contains("only plays a sound", StringComparison.Ordinal))).IsTrue();
             await Assert.That(result.Skipped.Any(s => s.Kind == "part" && s.Reason.StartsWith("its sound drum", StringComparison.Ordinal))).IsTrue();
+
+            // A blank sound is no sound: a trigger with nothing else to do is skipped, as it always was.
+            await Assert.That(triggers.Any(t => t.Pattern.Contains("blank", StringComparison.Ordinal))).IsFalse();
+            await Assert.That(result.Skipped.Any(s => s.Name == "*blank*")).IsTrue();
         }
         finally
         {

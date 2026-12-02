@@ -1155,6 +1155,9 @@ internal sealed class ListEditorView : Grid
             }
         }
 
+        // Whether the last edit was refused and the stored value put back, until the box is edited again: Play reads it,
+        // so a refused replacement does not play the sound it failed to replace (leaving the box commits before the click).
+        var lastRefused = false;
         void Commit()
         {
             if (_syncing || Current() == _form.Text(text))
@@ -1165,17 +1168,20 @@ internal sealed class ListEditorView : Grid
             if (_form.SetText(text, Current()) is { } refused)
             {
                 // Refused by the rule the cell screen's field applies: put the value back and say why.
+                lastRefused = true;
                 Put(_form.Text(text));
                 ToolTip.SetTip(control, refused);
                 ToolTip.SetIsOpen(control, true);
             }
             else
             {
+                lastRefused = false;
                 ToolTip.SetTip(control, NativeKeys.Words(text.Help));
             }
         }
 
         control.LostFocus += (_, _) => Commit();
+        control.GotFocus += (_, _) => lastRefused = false;
         if (auto is not null)
         {
             // A pick from the list commits as ⏎ would; typing commits on ⏎ or leaving the box.
@@ -1220,14 +1226,22 @@ internal sealed class ListEditorView : Grid
                 ShowPreview(control.IsKeyboardFocusWithin ? Current() : null);
             }
         });
-        return text.Rule == TextRule.Sound ? SoundRow(text, control, Put, Commit) : control;
+        return text.Rule == TextRule.Sound
+            ? SoundRow(text, control, Put, Commit, () =>
+            {
+                Commit();
+                var refused = lastRefused;
+                lastRefused = false;
+                return refused;
+            })
+            : control;
     }
 
     /// <summary>
     /// A trigger's sound: the path box, then Choose… (the window's own open dialog, which fills the box and commits it
     /// exactly as typing would, so the field's rule decides) and Play (the file once, at the level a match plays it).
     /// </summary>
-    private Grid SoundRow(TextField text, Control box, Action<string> put, Action commit)
+    private Grid SoundRow(TextField text, Control box, Action<string> put, Action commit, Func<bool> commitRefused)
     {
         AutomationProperties.SetName(box, text.Label);
         var choose = new Button { Content = "Choose…", VerticalAlignment = VerticalAlignment.Center };
@@ -1253,9 +1267,9 @@ internal sealed class ListEditorView : Grid
         ToolTip.SetTip(play, "Play the sound once, at your sound level");
         play.Click += (_, _) =>
         {
-            // What is typed is committed first, so Play plays the file the rule will; a path the rule refused plays nothing.
-            commit();
-            if (_form.Text(text) is { Length: > 0 } stored)
+            // What is typed is committed first, so Play plays the file the rule will; a path the rule refused plays nothing,
+            // not the sound it failed to replace.
+            if (!commitRefused() && _form.Text(text) is { Length: > 0 } stored)
             {
                 _form.PlaySound?.Invoke(stored);
             }

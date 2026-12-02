@@ -299,6 +299,11 @@ public class SoundTests
             await Until(() => rig.Audio.Played.Count > 0);
             await Assert.That(rig.Audio.Played.Count).IsEqualTo(1);
 
+            // F7's levels reach a trigger sound that is already playing.
+            rig.App.Configuration.Sound.MasterVolume = 0;
+            rig.App.SaveConfiguration();
+            await Assert.That(rig.Audio.Voices[0].Volume).IsEqualTo(0f);
+
             rig.App.DispatchCommand("term:mute");
             await Assert.That(rig.Audio.Voices[0].Disposed).IsTrue();
             rig.Wire.Receive("bell\r\n");

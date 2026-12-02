@@ -130,9 +130,7 @@ internal sealed partial class SharpMUTermApp
             playing.Dispose();
         }
 
-        var sound = _config.Sound;
-        var volume = Math.Clamp(sound.MasterVolume, 0, 100) / 100f * Math.Clamp(sound.SoundVolume, 0, 100) / 100f;
-        if (output.Play(path, new AudioStart(volume, 1, TimeSpan.Zero, null, TimeSpan.Zero, TimeSpan.Zero)) is not { } voice)
+        if (output.Play(path, new AudioStart(TriggerSoundVolume(), 1, TimeSpan.Zero, null, TimeSpan.Zero, TimeSpan.Zero)) is not { } voice)
         {
             return (null, "it could not be played");
         }
@@ -234,7 +232,16 @@ internal sealed partial class SharpMUTermApp
                 queue.Stop(MediaFilter.All);
             }
         }
+
+        foreach (var voice in _triggerVoices.Values)
+        {
+            voice.SetVolume(TriggerSoundVolume());
+        }
     }
+
+    /// <summary>A trigger sound's level: master × sound, never the world's game-sound switch.</summary>
+    private float TriggerSoundVolume() =>
+        Math.Clamp(_config.Sound.MasterVolume, 0, 100) / 100f * Math.Clamp(_config.Sound.SoundVolume, 0, 100) / 100f;
 
     private void SetMuted(bool muted)
     {

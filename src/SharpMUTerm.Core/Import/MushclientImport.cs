@@ -195,8 +195,8 @@ public static class MushclientImport
 
         // A sound is kept only when it is a file this client can play on this computer: a MUSHclient set is usually a
         // Windows path, and a sound that is not there would be a rule that silently does nothing.
-        var soundFile = ImportText.Attr(element, "sound") is { Length: > 0 } named && !named.StartsWith('(')
-            ? named.Trim()
+        var soundFile = ImportText.Attr(element, "sound")?.Trim() is { Length: > 0 } named && !named.StartsWith('(')
+            ? named
             : null;
         string? sound = null;
         string? soundProblem = null;

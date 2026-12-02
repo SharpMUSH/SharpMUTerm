@@ -40,7 +40,7 @@ public static class TriggerSound
             return "a sound's path cannot contain control characters";
         }
 
-        if (text.Contains("://", StringComparison.Ordinal) || Resolve(text) is not { } path)
+        if (IsNetworkPath(text) || Resolve(text) is not { } path)
         {
             return "use a full path to a sound file on this computer";
         }
@@ -55,7 +55,30 @@ public static class TriggerSound
 
     /// <summary>The absolute path <paramref name="source"/> names (<c>~/</c> expanded), or null when it is not a full path.</summary>
     public static string? Resolve(string source) =>
-        source.Contains("://", StringComparison.Ordinal) ? null : Avatars.AvatarSource.ExpandPath(source);
+        IsNetworkPath(source) ? null : Avatars.AvatarSource.ExpandPath(source);
+
+    /// <summary>
+    /// A URL, or a path that names another machine (<c>\\server\share</c>, <c>//server/share</c>, <c>\\?\UNC\…</c>). Refused
+    /// before anything touches the file system: on Windows even asking whether such a file exists connects to that machine
+    /// and offers it the player's credentials. A device path to a local drive (<c>\\?\C:\…</c>) is not one.
+    /// </summary>
+    public static bool IsNetworkPath(string source)
+    {
+        var text = source.Trim().Replace('/', '\\');
+        if (source.Contains("://", StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        if (!text.StartsWith(@"\\", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        // \\?\C:\… and \\.\C:\… are local; anything else after two separators (a server, \\?\UNC\, a volume GUID) is not
+        // a plain file on this machine's drives.
+        return !(text.Length >= 6 && (text[2] is '?' or '.') && text[3] == '\\' && char.IsAsciiLetter(text[4]) && text[5] == ':');
+    }
 
     /// <summary>The file's name without its folder or extension: what a caption or a message says.</summary>
     public static string Caption(string source) =>
