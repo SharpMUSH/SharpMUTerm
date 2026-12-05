@@ -7,6 +7,7 @@ using Avalonia.Controls.Documents;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Platform.Storage;
 using SharpMUTerm.Client.Contributions;
 using SharpMUTerm.Client.Settings;
 using SharpMUTerm.Core.Configuration;
@@ -1154,6 +1155,9 @@ internal sealed class ListEditorView : Grid
             }
         }
 
+        // Whether the last edit was refused and the stored value put back, until the box is edited again: Play reads it,
+        // so a refused replacement does not play the sound it failed to replace (leaving the box commits before the click).
+        var lastRefused = false;
         void Commit()
         {
             if (_syncing || Current() == _form.Text(text))
@@ -1164,17 +1168,20 @@ internal sealed class ListEditorView : Grid
             if (_form.SetText(text, Current()) is { } refused)
             {
                 // Refused by the rule the cell screen's field applies: put the value back and say why.
+                lastRefused = true;
                 Put(_form.Text(text));
                 ToolTip.SetTip(control, refused);
                 ToolTip.SetIsOpen(control, true);
             }
             else
             {
+                lastRefused = false;
                 ToolTip.SetTip(control, NativeKeys.Words(text.Help));
             }
         }
 
         control.LostFocus += (_, _) => Commit();
+        control.GotFocus += (_, _) => lastRefused = false;
         if (auto is not null)
         {
             // A pick from the list commits as ⏎ would; typing commits on ⏎ or leaving the box.
@@ -1219,7 +1226,103 @@ internal sealed class ListEditorView : Grid
                 ShowPreview(control.IsKeyboardFocusWithin ? Current() : null);
             }
         });
-        return control;
+        return text.Rule == TextRule.Sound
+            ? SoundRow(text, control, Put, Commit, () =>
+            {
+                Commit();
+                var refused = lastRefused;
+                lastRefused = false;
+                return refused;
+            })
+            : control;
+    }
+
+    /// <summary>
+    /// A trigger's sound: the path box, then Choose… (the window's own open dialog, which fills the box and commits it
+    /// exactly as typing would, so the field's rule decides) and Play (the file once, at the level a match plays it).
+    /// </summary>
+    private Grid SoundRow(TextField text, Control box, Action<string> put, Action commit, Func<bool> commitRefused)
+    {
+        AutomationProperties.SetName(box, text.Label);
+        var choose = new Button { Content = "Choose…", VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetName(choose, $"Choose a sound file for {text.Label}");
+        ToolTip.SetTip(choose, "Pick a .wav, .mp3, .ogg or .flac file");
+        choose.Click += async (_, _) =>
+        {
+            var (path, problem) = await PickSoundAsync();
+            if (path is not null)
+            {
+                put(path);
+                commit();
+            }
+            else if (problem is not null)
+            {
+                ToolTip.SetTip(box, problem);
+                ToolTip.SetIsOpen(box, true);
+            }
+        };
+
+        var play = new Button { Content = "Play", VerticalAlignment = VerticalAlignment.Center, IsVisible = _form.PlaySound is not null };
+        AutomationProperties.SetName(play, $"Play the {text.Label}");
+        ToolTip.SetTip(play, "Play the sound once, at your sound level");
+        play.Click += (_, _) =>
+        {
+            // What is typed is committed first, so Play plays the file the rule will; a path the rule refused plays nothing,
+            // not the sound it failed to replace.
+            if (!commitRefused() && _form.Text(text) is { Length: > 0 } stored)
+            {
+                _form.PlaySound?.Invoke(stored);
+            }
+        };
+
+        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), ColumnSpacing = NativeTokens.Space8 };
+        Grid.SetColumn(box, 0);
+        Grid.SetColumn(choose, 1);
+        Grid.SetColumn(play, 2);
+        row.Children.Add(box);
+        row.Children.Add(choose);
+        row.Children.Add(play);
+        return row;
+    }
+
+    /// <summary>
+    /// A sound file picked with the window's own open dialog: no path and no problem when it was cancelled, and a problem
+    /// when there is no dialog or the file has no path on this machine.
+    /// </summary>
+    private async Task<(string? Path, string? Problem)> PickSoundAsync()
+    {
+        if (TopLevel.GetTopLevel(this)?.StorageProvider is not { CanOpen: true } storage)
+        {
+            return (null, "this window has no file picker here: type the sound's full path instead");
+        }
+
+        try
+        {
+            var files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = "Choose a sound",
+                AllowMultiple = false,
+                FileTypeFilter =
+                [
+                    new FilePickerFileType("Sounds")
+                    {
+                        Patterns = [.. SharpMUTerm.Core.Media.TriggerSound.Extensions.Select(e => "*" + e)],
+                    },
+                ],
+            });
+            if (files.Count == 0)
+            {
+                return (null, null);
+            }
+
+            return files[0].TryGetLocalPath() is { } local
+                ? (local, null)
+                : (null, "that file has no path on this computer: save a copy locally and choose that");
+        }
+        catch (InvalidOperationException)
+        {
+            return (null, "the file picker could not open: type the sound's full path instead");
+        }
     }
 
     /// <summary>

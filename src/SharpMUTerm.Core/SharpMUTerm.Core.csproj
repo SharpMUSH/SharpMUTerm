@@ -15,4 +15,9 @@
     <PackageReference Include="MarkupString.Pueblo" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Kenney's Interface Sounds (CC0), played by name from memory: see Media/Sounds/README.md. -->
+    <EmbeddedResource Include="Media\Sounds\*.ogg" LogicalName="sound/%(Filename)" />
+  </ItemGroup>
+
 </Project>

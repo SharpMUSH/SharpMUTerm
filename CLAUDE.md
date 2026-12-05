@@ -250,6 +250,17 @@ fallbacks) for inline images/maps.
     registered only when `PlaysMedia` is true (`TelnetSessionOptions.PlaysMsp`), because registering it is
     the statement that this client plays sound; otherwise the server's `WILL MSP` is refused. Its two
     callbacks raise `MspChanged`.
+  - **A trigger can play a local sound** (`TriggerActions.Sound`; Core `TriggerSound`, `WorldSession.SoundRequested`; Tui
+    `PlayTriggerSound` in `SharpMUTermApp.Sound.cs`; F2 `sound`, field 11, `TextRule.Sound`; the window's list editor adds
+    Choose… and Play, `SettingsForm.PlaySound`). A full path or `~/…` with one of `MediaCache.Extensions`, nothing fetched,
+    or a **built-in sound by name** (`BuiltInSounds`, Core: Kenney's Interface Sounds 1.0, 100 OGGs, CC0, embedded as
+    `sound/<name>` resources, `Media/Sounds/README.md`). A name is looked up whole, ignoring case, never made a path; it is
+    played from memory through `IAudioOutput.Play(Stream, name, start)`, so nothing is written to disk and every package
+    has it. The field's `Suggest` is the names: F2's dropdown (`DeclaredFields.Item`), the window's editable combo.
+    It goes straight to the device, not through a `MediaQueue` (no server rules apply), at master × sound level; F7's
+    `game sound` does not silence it (that is the world's), ⌃P ▸ Mute does. One voice per file: a repeat restarts it. A
+    missing or unplayable file is said once a run in the message log. F2's editor folds `set` onto its heading row only
+    when a short pane still overflows after compacting, so taller frames are unchanged.
 - **Packages** (`Core/Packages`: `PackageManifest`, `PackageArchive`, `PackageStore`; Tui `PackageScreen`,
   `ListOverlay`, `SharpMUTermApp.Packages.cs`). A `.zip` with `package.json` (id, name, SemVer version,
   `games` as `host[:port]`, `*.host` or `*`), `sets/*.json`, `scripts/**.lua`, `media/**`; anything else is

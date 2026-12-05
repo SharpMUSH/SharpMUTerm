@@ -8,6 +8,7 @@ using SharpMUTerm.Client.Contributions;
 using SharpMUTerm.Client.Settings;
 using SharpMUTerm.Core.Automation;
 using SharpMUTerm.Core.Configuration;
+using SharpMUTerm.Core.Media;
 using SharpMUTerm.Core.Packages;
 
 namespace SharpMUTerm.Avalonia.Tests;
@@ -45,6 +46,8 @@ public class ListEditorTests
 
         public int Commits { get; set; }
 
+        public List<string> Played { get; } = new();
+
         public SettingsForm Form(string initial, object? item = null)
         {
             SettingsForm? form = null;
@@ -66,7 +69,10 @@ public class ListEditorTests
                 initial,
                 isDark: true,
                 context: context,
-                item: item);
+                item: item)
+            {
+                PlaySound = Played.Add,
+            };
             return form;
         }
     }
@@ -190,6 +196,63 @@ public class ListEditorTests
         await Assert.That(lines[0]).Contains("matches 2 of the last 3");
         await Assert.That(lines.Skip(1).Count()).IsEqualTo(2);
         await Assert.That(marked).All().Satisfy(m => m!.StartsWith("You gain", StringComparison.Ordinal), m => m.IsTrue());
+    }
+
+    [Test]
+    public async Task PlayAfterARefusedSoundPlaysNothing_ThenPlaysTheSoundTheRuleKept()
+    {
+        var harness = new Harness();
+        var file = Path.Combine(Path.GetTempPath(), $"sharpmuterm-play-{Guid.NewGuid():N}.wav");
+        File.WriteAllBytes(file, [0x52, 0x49, 0x46, 0x46]);
+        harness.Own.Triggers[0].Actions.Sound = file;
+        try
+        {
+            var (afterRefusal, afterRetry, kept) = await Run(harness, "triggers", window =>
+            {
+                window.ListEditor!.Choose(harness.Own.Triggers[0]);
+                Dispatcher.UIThread.RunJobs();
+                var controls = window.GetVisualDescendants().OfType<Control>().ToArray();
+                var box = controls.OfType<ComboBox>().Single(b => global::Avalonia.Automation.AutomationProperties.GetName(b) == "sound");
+                var play = controls.OfType<Button>().Single(b => global::Avalonia.Automation.AutomationProperties.GetName(b) == "Play the sound");
+
+                box.Text = Path.Combine(Path.GetTempPath(), $"sharpmuterm-gone-{Guid.NewGuid():N}.wav");
+                Click(play);
+                var refused = harness.Played.ToArray();
+                Click(play);
+                return (refused, harness.Played.ToArray(), harness.Own.Triggers[0].Actions.Sound);
+            });
+
+            await Assert.That(afterRefusal).IsEmpty();
+            await Assert.That(kept).IsEqualTo(file);
+            await Assert.That(afterRetry).IsEquivalentTo(new[] { file });
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
+    [Test]
+    public async Task TheSoundFieldListsTheBuiltInSoundsAndAPickIsKeptAndPlayed()
+    {
+        var harness = new Harness();
+        var (listed, kept, played) = await Run(harness, "triggers", window =>
+        {
+            window.ListEditor!.Choose(harness.Own.Triggers[0]);
+            Dispatcher.UIThread.RunJobs();
+            var controls = window.GetVisualDescendants().OfType<Control>().ToArray();
+            var box = controls.OfType<ComboBox>().Single(b => global::Avalonia.Automation.AutomationProperties.GetName(b) == "sound");
+            var play = controls.OfType<Button>().Single(b => global::Avalonia.Automation.AutomationProperties.GetName(b) == "Play the sound");
+
+            box.SelectedItem = "glass_002";
+            Dispatcher.UIThread.RunJobs();
+            Click(play);
+            return (box.ItemsSource!.Cast<string>().ToArray(), harness.Own.Triggers[0].Actions.Sound, harness.Played.ToArray());
+        });
+
+        await Assert.That(listed).IsEquivalentTo(BuiltInSounds.Names);
+        await Assert.That(kept).IsEqualTo("glass_002");
+        await Assert.That(played).IsEquivalentTo(new[] { "glass_002" });
     }
 
     [Test]

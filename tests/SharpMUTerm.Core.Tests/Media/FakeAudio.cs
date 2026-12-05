@@ -16,6 +16,12 @@ internal sealed class FakeAudio : IAudioOutput
         return voice;
     }
 
+    public IAudioVoice? Play(Stream sound, string name, AudioStart start)
+    {
+        sound.Dispose();
+        return Play(name, start);
+    }
+
     public void Dispose()
     {
     }

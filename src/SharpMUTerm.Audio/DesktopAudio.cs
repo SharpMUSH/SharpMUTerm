@@ -80,9 +80,40 @@ public sealed class DesktopAudio : IAudioOutput
         Stream? stream = null;
         try
         {
-            stream = Path.GetExtension(path).Equals(".ogg", StringComparison.OrdinalIgnoreCase)
-                ? OggToWav(path)
-                : File.OpenRead(path);
+            stream = IsOgg(path) ? OggToWav(new NVorbis.VorbisReader(path)) : File.OpenRead(path);
+        }
+        catch (Exception ex) when (Unplayable(ex))
+        {
+            _logger?.LogInformation("Sound: could not play {File} ({Reason})", Path.GetFileName(path), ex.Message);
+            return null;
+        }
+
+        return Start(stream, Path.GetFileName(path), start);
+    }
+
+    public IAudioVoice? Play(Stream sound, string name, AudioStart start)
+    {
+        ArgumentNullException.ThrowIfNull(sound);
+        Stream stream;
+        try
+        {
+            stream = IsOgg(name) ? OggToWav(new NVorbis.VorbisReader(sound, closeOnDispose: true)) : sound;
+        }
+        catch (Exception ex) when (Unplayable(ex))
+        {
+            sound.Dispose();
+            _logger?.LogInformation("Sound: could not play {File} ({Reason})", name, ex.Message);
+            return null;
+        }
+
+        return Start(stream, name, start);
+    }
+
+    /// <summary>Plays a decodable <paramref name="stream"/>, which the voice then owns; disposed here when it cannot start.</summary>
+    private Voice? Start(Stream stream, string name, AudioStart start)
+    {
+        try
+        {
             var provider = new StreamDataProvider(_engine, DeviceFormat, stream);
             var player = new SoundPlayer(_engine, DeviceFormat, provider);
             var voice = new Voice(this, player, provider, stream, start);
@@ -95,15 +126,19 @@ public sealed class DesktopAudio : IAudioOutput
             voice.Begin();
             return voice;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException
-                                       or InvalidDataException or ArgumentException or NotSupportedException
-                                       or SoundFlow.Exceptions.BackendException)
+        catch (Exception ex) when (Unplayable(ex))
         {
-            stream?.Dispose();
-            _logger?.LogInformation("Sound: could not play {File} ({Reason})", Path.GetFileName(path), ex.Message);
+            stream.Dispose();
+            _logger?.LogInformation("Sound: could not play {File} ({Reason})", name, ex.Message);
             return null;
         }
     }
+
+    private static bool IsOgg(string name) => Path.GetExtension(name).Equals(".ogg", StringComparison.OrdinalIgnoreCase);
+
+    private static bool Unplayable(Exception ex) =>
+        ex is IOException or UnauthorizedAccessException or InvalidOperationException or InvalidDataException
+            or ArgumentException or NotSupportedException or SoundFlow.Exceptions.BackendException;
 
     public void Dispose()
     {
@@ -137,9 +172,13 @@ public sealed class DesktopAudio : IAudioOutput
     /// An OGG Vorbis file as a 16-bit PCM WAV in memory, at the file's own rate and channels, for miniaudio to
     /// convert. Bounded by the cache's per-file cap on the compressed file, and by <paramref name="maxSeconds"/>.
     /// </summary>
-    internal static MemoryStream OggToWav(string path, int maxSeconds = 20 * 60)
+    internal static MemoryStream OggToWav(string path, int maxSeconds = 20 * 60) =>
+        OggToWav(new NVorbis.VorbisReader(path), maxSeconds);
+
+    /// <summary>Decodes <paramref name="source"/> to a WAV in memory, then disposes it.</summary>
+    internal static MemoryStream OggToWav(NVorbis.VorbisReader source, int maxSeconds = 20 * 60)
     {
-        using var reader = new NVorbis.VorbisReader(path);
+        using var reader = source;
         var channels = reader.Channels;
         var rate = reader.SampleRate;
         if (channels is < 1 or > 8 || rate is < 4000 or > 192000)

@@ -121,6 +121,7 @@ cell, so a feature cannot land in one and not the other.
 **Sound and alerts**
 - MCMP and MSP sound through [SoundFlow](https://github.com/LSXPrime/SoundFlow), with captions when there is no
   audio device.
+- Triggers can play a sound of your own or one of 100 built-in ones (Kenney's Interface Sounds).
 - Desktop alerts when you are paged or named while away, and a list of recent alerts.
 
 **Accessibility**
@@ -208,6 +209,9 @@ The terminal client renders frames headlessly for checking layout without a term
 
 The window bundles [Inter](https://rsms.me/inter/), [JetBrains Mono](https://www.jetbrains.com/lp/mono/) and
 Symbols Nerd Font Mono, all under the SIL Open Font License.
+
+The built-in trigger sounds are [Interface Sounds](https://kenney.nl/assets/interface-sounds) by
+[Kenney](https://kenney.nl), CC0.
 
 ## More
 

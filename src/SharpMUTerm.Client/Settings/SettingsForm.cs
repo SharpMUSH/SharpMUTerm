@@ -666,6 +666,11 @@ public sealed partial class SettingsForm
     /// </summary>
     public Action<string, Core.Avatars.AvatarCrop>? PictureCropped { get; init; }
 
+    /// <summary>
+    /// Plays a trigger's sound file once, as a match would (the Play beside F2's <c>sound</c>). Null where nothing can play.
+    /// </summary>
+    public Action<string>? PlaySound { get; init; }
+
     /// <summary>Undoes the last edit made on <paramref name="sectionId"/>; false when the client keeps no history.</summary>
     public bool Undo(string sectionId) => Step(sectionId, redo: false);
 

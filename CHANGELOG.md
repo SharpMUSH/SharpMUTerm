@@ -14,6 +14,14 @@ and a release's notes are its section. The procedure is in [`docs/RELEASING.md`]
   the line. The client sizes it, not the world: F7 ▸ Links & pictures ▸ **pictures in a line, tallest (rows)** sets how
   tall (2 by default), and 0 puts such pictures under their line as before. A picture on a line of its own, or in a
   box the world laid out, is drawn as it was.
+- A trigger can play a sound when it matches: F2 ▸ **sound** takes the full path to a .wav, .mp3, .ogg or .flac file
+  on your computer, and in the window **Choose…** picks one and **Play** tries it. It plays at F7's master and sound
+  levels even when the line is gagged, stays on when F7's **game sound** (the world's own sounds) is off, and is
+  silenced by Ctrl+P ▸ Mute sound. A rule that matches again while its sound is playing starts it over. Rules with a
+  sound show ♪ in F2's list, and a MUSHclient import keeps a trigger's sound when the file is on this computer.
+- The client comes with 100 short sounds a trigger can play by name, such as `confirmation_001` or `glass_002`: Kenney's
+  Interface Sounds (kenney.nl), which Kenney released into the public domain. F2 ▸ **sound** lists them as you type, the
+  window's sound field lists them all, and a full path to your own file still works.
 
 ## [0.3.10] - 2026-11-30
 

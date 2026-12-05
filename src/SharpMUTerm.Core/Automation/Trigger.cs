@@ -92,6 +92,13 @@ public sealed class TriggerActions
     public bool Alert { get; set; }
 
     /// <summary>
+    /// A sound file to play when this rule matches (<see cref="Media.TriggerSound"/>: a full path on this machine), or
+    /// null for none. Played whether or not the line is gagged, at F7's sound level, and silenced by ⌃P ▸ Mute. Settable so
+    /// the F2 screen can change it live; the engine reads it per match.
+    /// </summary>
+    public string? Sound { get; set; }
+
+    /// <summary>
     /// A copy of these actions. Every field is a value or an immutable string, so a member-wise copy
     /// really is a deep one — but it has to be written out rather than shared, because
     /// <see cref="Trigger.Actions"/> is <c>init</c>-only and two triggers holding the same instance
@@ -108,6 +115,7 @@ public sealed class TriggerActions
         SpawnTarget = SpawnTarget,
         ScriptCallback = ScriptCallback,
         Alert = Alert,
+        Sound = Sound,
     };
 }
 

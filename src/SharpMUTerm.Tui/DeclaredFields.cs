@@ -49,7 +49,7 @@ internal static class DeclaredFields
                     TextRule.Pattern => ScreenField.OptionalPattern(field.Label, Get, Set),
                     TextRule.Secret => ScreenField.Password(field.Label, Get, Set),
                     TextRule.Defaulted => ScreenField.Defaulted(field.Label, Get, Set, text.Fallback ?? string.Empty),
-                    TextRule.Image or TextRule.WebSocketPath =>
+                    TextRule.Image or TextRule.WebSocketPath or TextRule.Sound =>
                         ScreenField.Optional(field.Label, Get, Set) with { Validate = v => TextRules.Check(text, v) },
                     _ => ScreenField.Optional(field.Label, Get, Set),
                 };
@@ -114,6 +114,7 @@ internal static class DeclaredFields
                     TextRule.Lines => ScreenField.Lines(field.Label, () => Get() ?? string.Empty, v => Set(v)),
                     TextRule.Window => ScreenField.WindowName(
                         field.Label, () => Get() ?? string.Empty, v => Set(v), known ?? Array.Empty<string>()),
+                    TextRule.Sound => Screen(field, target) with { Choices = known is { Count: > 0 } ? known : null },
                     _ => Screen(field, target),
                 };
             }

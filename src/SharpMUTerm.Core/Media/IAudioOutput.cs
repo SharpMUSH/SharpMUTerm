@@ -9,6 +9,13 @@ public interface IAudioOutput : IDisposable
 {
     /// <summary>Starts <paramref name="path"/>, or returns null when it cannot be played (unreadable, unsupported).</summary>
     IAudioVoice? Play(string path, AudioStart start);
+
+    /// <summary>
+    /// Starts a sound read from <paramref name="sound"/> (a built-in one, <see cref="BuiltInSounds"/>), decoded by
+    /// <paramref name="name"/>'s extension, or returns null when it cannot be played. The device owns the stream from then
+    /// and disposes it, played or not.
+    /// </summary>
+    IAudioVoice? Play(Stream sound, string name, AudioStart start);
 }
 
 /// <summary>How a file starts. Volume is final, 0 to 1: the queue has already applied the player's own levels.</summary>
