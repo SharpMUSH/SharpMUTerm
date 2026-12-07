@@ -7,6 +7,8 @@ and a release's notes are its section. The procedure is in [`docs/RELEASING.md`]
 
 ## [Unreleased]
 
+## [0.3.11] - 2026-12-07
+
 ### Added
 
 - A picture in the middle of a line, such as a custom emoji in a message relayed from Discord, sits in the line where
