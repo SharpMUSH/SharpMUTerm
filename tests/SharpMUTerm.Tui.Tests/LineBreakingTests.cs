@@ -59,10 +59,15 @@ public class LineBreakingTests
         await Assert.That(Wrap("state-of-the-art", 10)).IsEquivalentTo(new[] { "state-of-", "the-art" });
     }
 
-    private static List<string> Wrap(string text, int width) =>
-        MarkupParser.ParseLines(MarkupParser.Escape(text), width, SharpConsoleUI.Color.White, SharpConsoleUI.Color.Black)
+    private static List<string> Wrap(string text, int width)
+    {
+        // Touch the client assembly first, so its module initializer has installed the policy even when
+        // this test runs alone: nothing else here does before the framework parses.
+        _ = LineBreaking.Policy;
+        return MarkupParser.ParseLines(MarkupParser.Escape(text), width, SharpConsoleUI.Color.White, SharpConsoleUI.Color.Black)
             .Select(row => string.Concat(row.Where(c => !c.IsWideContinuation).Select(c => c.Character.ToString())))
             .ToList();
+    }
 
     /// <summary>
     /// A connected world whose main window's pane is <paramref name="paneColumns"/> wide. The pane is the
