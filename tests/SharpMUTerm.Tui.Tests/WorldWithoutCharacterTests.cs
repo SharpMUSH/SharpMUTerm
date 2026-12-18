@@ -93,7 +93,7 @@ public class WorldWithoutCharacterTests
         await using var app = App(config);
 
         var strip = RailRenderer.RenderCollapsed(app.BuildSidebar().Rows());
-        var plain = string.Join('\n', strip.Select(SharpConsoleUI.Parsing.MarkupParser.Remove));
+        var plain = string.Join('\n', strip.Select(line => SharpConsoleUI.Parsing.MarkupParser.Remove(line)));
 
         await Assert.That(plain).Contains("○g");
         await Assert.That(plain).DoesNotContain("○n");

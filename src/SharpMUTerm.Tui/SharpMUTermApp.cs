@@ -855,6 +855,9 @@ internal sealed partial class SharpMUTermApp : IAsyncDisposable
             ShowBottomPanel: false,
             EnableAnimations: !headless,
             ExitKey: null,
+            // ⌥1–⌥9 are ours (JumpToWindow). The framework's own Alt+digit window selector is off, rather
+            // than outranked by our shortcuts being tried first.
+            AltDigitSelectsWindow: false,
             // The Sixel overlay is erased wherever the terminal writes a cell under it, and the default
             // (Smart) rewrites a whole row once enough of it changed — so a busy row next to a picture
             // erased it and the overlay drew it back, every frame. Changed cells only, then.
@@ -9408,7 +9411,7 @@ internal sealed partial class SharpMUTermApp : IAsyncDisposable
     /// belongs to the framework and a second record of it would be a second answer.
     /// </summary>
     internal string PaneSelection(string windowId) =>
-        _panes.TryGetValue(windowId, out var pane) && pane.HasSelection ? SelectedText.Of(pane) : string.Empty;
+        _panes.TryGetValue(windowId, out var pane) && pane.HasSelection ? pane.GetSelectedText() : string.Empty;
 
     /// <summary>
     /// The markup a window's output pane currently holds, one string per row. Internal so a test can read
@@ -11359,10 +11362,7 @@ internal sealed partial class SharpMUTermApp : IAsyncDisposable
     /// </summary>
     private bool CopySelection()
     {
-        // A pane's own copy closes up the spaces a word-wrap broke at; SelectedText puts them back.
-        var text = _window.SelectionManager.ActiveSelection is MarkupControl { HasSelection: true } pane
-            ? SelectedText.Of(pane)
-            : _window.SelectionManager.GetSelectedText() ?? string.Empty;
+        var text = _window.SelectionManager.GetSelectedText() ?? string.Empty;
 
         if (text.Length == 0)
         {

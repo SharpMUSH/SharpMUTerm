@@ -158,13 +158,32 @@ internal sealed class AvaloniaConsoleDriver : IConsoleDriver, IGraphicsProtocol,
     /// <summary>Every flush publishes the whole grid, so there is no dirty count to report.</summary>
     public int GetDirtyCharacterCount() => 0;
 
-    public void SetCursorPosition(int x, int y) => _caret = _caret with { X = x, Y = y };
+    public void SetCursorPosition(int x, int y) => MoveCaret(_caret with { X = x, Y = y });
 
-    public void SetCursorVisible(bool visible) => _caret = _caret with { Visible = visible };
+    public void SetCursorVisible(bool visible) => MoveCaret(_caret with { Visible = visible });
 
-    public void SetCursorShape(CursorShape shape) => _caret = _caret with { Shape = shape };
+    public void SetCursorShape(CursorShape shape) => MoveCaret(_caret with { Shape = shape });
 
-    public void ResetCursorShape() => _caret = _caret with { Shape = default };
+    public void ResetCursorShape() => MoveCaret(_caret with { Shape = default });
+
+    /// <summary>
+    /// The framework places the caret after a frame is flushed, and since 2.11 it neither repeats an unchanged
+    /// caret nor paints a frame that has nothing dirty, so a caret held until the next flush could wait for ever.
+    /// A move republishes the last frame with the caret where it now is; the cells are shared, not copied.
+    /// </summary>
+    private void MoveCaret(CaretState caret)
+    {
+        _caret = caret;
+        var frame = Volatile.Read(ref _frame);
+        if (frame.Caret == caret || frame.Width != _grid.Width || frame.Height != _grid.Height)
+        {
+            return;
+        }
+
+        Volatile.Write(ref _frame, frame.WithCaret(caret));
+        Interlocked.Increment(ref _frames);
+        FrameReady?.Invoke();
+    }
 
     // ── IGraphicsProtocol ─────────────────────────────────────────────────────────────────────
 

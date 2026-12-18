@@ -27,7 +27,7 @@ internal sealed partial class SharpMUTermApp
             return null;
         }
 
-        var text = SelectedText.Of(pane);
+        var text = pane.GetSelectedText();
         if (text.Trim().Length == 0)
         {
             return null;

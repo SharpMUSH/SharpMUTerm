@@ -7,7 +7,7 @@
 
   <ItemGroup>
     <!-- TUI framework: compositor, split layouts, tabs, mouse, Kitty graphics (stable, net10). -->
-    <PackageVersion Include="SharpConsoleUI" Version="2.7.8" />
+    <PackageVersion Include="SharpConsoleUI" Version="2.11.1" />
 
     <!--
       Reading server output: ANSI/VT, MXP and Pueblo into MarkupText, which Core folds into StyledLine

@@ -147,7 +147,7 @@ internal sealed class AvatarStore : IDisposable
             }
         }
 
-        var scaled = PixelScale.Stretch(square, size, size);
+        var scaled = square.Resize(size, size);
         var rgba = new byte[size * size * 4];
         var i = 0;
         for (var y = 0; y < size; y++)

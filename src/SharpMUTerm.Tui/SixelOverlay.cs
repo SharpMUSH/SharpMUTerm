@@ -285,7 +285,7 @@ internal sealed class SixelOverlay
                 return known;
             }
 
-            _scaled ??= PixelScale.Stretch(pixels, Columns * cellWidth, Rows * cellHeight);
+            _scaled ??= pixels.Resize(Columns * cellWidth, Rows * cellHeight);
             var encoded = SixelEncoder.EncodeCompact(new Slice(_scaled, firstRow * cellHeight, rows * cellHeight));
             if (_sixels.Count >= 8)
             {

@@ -54,6 +54,9 @@ internal sealed class ScreenFrame(int width, int height, GridCell[] cells, Caret
     public ScreenFrame WithDividers(IReadOnlyList<SharpMUTerm.Tui.PaneDividerOverlay> dividers) =>
         new(Width, Height, cells, Caret) { Band = Band, Dividers = dividers };
 
+    /// <summary>This frame with the caret at <paramref name="caret"/>: the same cells, not copied.</summary>
+    public ScreenFrame WithCaret(CaretState caret) => new(Width, Height, cells, caret) { Band = Band, Dividers = Dividers };
+
     public static ScreenFrame Empty(int width, int height) =>
         new(width, height, Enumerable.Repeat(GridCell.Blank, width * height).ToArray(), default);
 
