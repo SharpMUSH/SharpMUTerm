@@ -88,7 +88,7 @@ fallbacks) for inline images/maps.
   probe, and `InlineImagePolicy` — the Kitty → Sixel → half-block → text degradation chain (no UI
   dependency). Inside the TUI the *pixels* are drawn by SharpConsoleUI's `ImageControl`; ours
   supplies the policy, because only the framework's renderer can put an image into compositor cells.
-  **Sixel inside the compositor is blocked upstream:** at SharpConsoleUI 2.7.8 `IImageRenderer` is still
+  **Sixel inside the compositor is blocked upstream:** at SharpConsoleUI 2.7.8 (not rechecked at 2.11.1) `IImageRenderer` is still
   `internal` and `ImageControl.ResolveRenderer()` is private, so no Sixel back-end can be injected —
   and the framework ships none. Reopening it needs an upstream PR making `IImageRenderer` public and
   `ResolveRenderer` overridable; nothing on our side unblocks it. `InlineImagePolicy` therefore
@@ -541,12 +541,9 @@ fallbacks) for inline images/maps.
     because SGR encodes motion-while-held as `Button1Pressed | Button1Dragged` and a seam sending the bare
     form would exercise a path the terminal never produces. The `selection` view is the frame, and it is
     in `FrameContrastTests`' list — a colour nothing renders is a colour nobody checks.
-  - **The copy puts back the spaces a word-wrap broke at, and that is ours to do** (`SelectedText`).
-    The framework's wrap consumes the run of spaces it breaks at, and its copy joins a continuation row
-    onto the one above with nothing between, so every wrap point closed two words up (`runs onpast`).
-    Unchanged through 2.7.8. The run is recovered by re-parsing the line the rows came from, reading the
-    control's private layout cache by reflection; anything unexpected falls back to the framework's text,
-    and `SelectedTextTests.TheFrameworkAloneClosesUpAWrap` says so the day a release fixes it upstream.
+  - **The copy is the framework's, spaces at a wrap included.** Through 2.7.8 its copy closed up the spaces
+    a word-wrap broke at (`runs onpast`) and a `SelectedText` of ours re-parsed the line by reflection to put
+    them back; 2.11 fixed it upstream and that is gone. `PaneCopyTests` holds the framework to the fix.
   - **Not fixed, and known**: chrome rows live in the same buffer and are selectable (a terminal selection
     would take them too); OSC 52 caps at ~74 KB and `Osc52.BuildSequence` returns null past it, so a very
     large copy lands locally and **silently** does not travel over ssh; GNU screen has OSC 52 disabled
@@ -1057,10 +1054,9 @@ fallbacks) for inline images/maps.
     `PostBufferPaint` before the frame; `?2026l` after the Sixel), so the half-blocks are never shown on
     their own in between. Never drawn on the last screen row, where an ending Sixel scrolls. Cell size is
     Windows Terminal's virtual 10×20 (`SHARPMUTERM_SIXEL_CELL` overrides).
-    **`PixelBuffer.Resize` is not used to size anything we send**: it clamps each side to 500 pixels
-    (`ImagingDefaults.MaxImageDimension`) without saying so, which made a 114-column Sixel 500 px wide and
-    drew it in 50 columns. `PixelScale.Stretch` is exact; `PixelScaleTests.TheFrameworksResizeClamps…`
-    fails the day a release drops the clamp.
+    **`PixelBuffer.Resize` sizes what we send.** Through 2.7.8 it clamped each side to 500 pixels without
+    saying so (a 114-column Sixel came out 500 px wide) and we carried `PixelScale`; 2.11 dropped the clamp
+    and averages when shrinking, so it is gone. `PixelResizeTests` holds the exact size.
   - **Nothing is fetched unless something can be drawn**, nothing is fetched from a restore log, only http(s)
     and `data:` are fetched (`WebImageLoader`'s rules), two fetches run at once and sixteen lines may wait.
     `IMAGE` is a secure tag, so a player cannot make the room's clients fetch a URL.
@@ -1349,7 +1345,7 @@ fallbacks) for inline images/maps.
     lacks, and each says its key (`ShortHint`). A right-click on a link or output focuses that pane first,
     and on a tab activates it, so the entries act on what was clicked.
   - **Link and tab hit tests read the framework's private paint geometry** (`FrameworkHitTests`:
-    `MarkupControl._cachedRowLinks`/`_cachedRowPaintX`/`_cachedOriginY`, `TabControl.GetTabIndexAtX`).
+    `MarkupControl._cachedRowLinks`/`GetRowPaintX(int)`/`_cachedOriginY`, `TabControl.GetTabIndexAtX`).
     A rename costs the hover and nothing else; `PointerTests.TheHitTestsTheHoverNeedsAreStillInTheFramework`
     fails on the release that does it.
   - **The window** (`WindowPointer` on the driver; `TerminalView`): the cursor from the target's shape (a
@@ -2420,7 +2416,7 @@ python3 tools/ansi_frame_to_image.py frame.ansi frame.html   # or .svg
 
 ## SharpConsoleUI — the traps that cost the most time
 
-Package `SharpConsoleUI`, repo `nickprotop/ConsoleEx`, pinned at **2.7.8**. **Always the package** —
+Package `SharpConsoleUI`, repo `nickprotop/ConsoleEx`, pinned at **2.11.1**. **Always the package** —
 there is no source-reference path and no switch. A sibling clone at `../SharpConsoleUI` used to be
 detected and preferred *by default*, which meant merely having it on disk changed what this repo
 compiled against, silently and differently from CI; that is gone. Clone it and read it, and never wire
@@ -2497,6 +2493,12 @@ markup (`[bold #rrggbb on #rrggbb]…[/]`, `[[`/`]]` escaping, `[link=url]…[/]
   truncated title survived to a real terminal.
 - **`WindowBuilder.Centered()` must come *after* `WithSize()`** — it reads `_bounds` and falls back
   to 80×25, so centring first positions the window as if it were that size.
+- **Output wraps at spaces** (`LineBreaking`, Tui: a module initializer sets `MarkupParser.LineBreakPolicy` to
+  `WhitespaceLineBreakPolicy.Default`, so every host, snapshot and test wraps the same from the first frame). The
+  framework's default is UAX #14, which breaks after punctuation such as `.` before `"` and left a closing quote alone
+  on a row; MU\* output is prose. A row with no space still breaks at the default's places (`state-of-` / `the-art`),
+  and a word wider than the row is cut. The policy is a global static of the framework; it is set once and never
+  changed at run time. `LineBreakingTests`.
 - **`PromptControl` is not the command line** — `InputBarControl` is, built on `MultilineEditControl`.
   2.7 gave `PromptControl` an opt-in multiline mode (`Multiline`, `MinRows`/`MaxRows`, `EnterBehavior`),
   but it has no undo and no gutter for the prompt.
@@ -2996,6 +2998,8 @@ markup (`[bold #rrggbb on #rrggbb]…[/]`, `[[`/`]]` escaping, `[link=url]…[/]
   returns immediately when handled), one step later. **All nine are claimed, in range or not**: an
   out-of-range ⌥7 reports and stops rather than falling through to a window selector that would do
   something else. `⌥0` is deliberately left free — the framework ignores it too, so it stays bindable.
+  Since 2.11 the framework's selector is also switched off (`AltDigitSelectsWindow: false`), so the
+  ordering is no longer the only thing between ⌥N and it.
 - **Ctrl+digit is not a chord this terminal has, and that is why the numbered jump is Alt.** Read off a
   pty with `kitten @ send-key` at a raw-mode reader, the same way `Alt+Shift+arrow` was established:
   every `Alt+digit` is `ESC` + the digit (one Alt chord out of `ProcessEscape`), while Ctrl+digit is

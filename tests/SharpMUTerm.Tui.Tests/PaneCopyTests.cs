@@ -8,10 +8,12 @@ using Color = SharpConsoleUI.Color;
 namespace SharpMUTerm.Tui.Tests;
 
 /// <summary>
-/// <see cref="SelectedText"/> over a bare control, so each wrap is placed exactly: the app-level pin is in
-/// <c>PaneSelectionTests</c>, and this is where the run lengths and the edges of a selection are held.
+/// The framework's own copy over a bare control, so each wrap is placed exactly: the app-level pin is in
+/// <c>PaneSelectionTests</c>. Until SharpConsoleUI 2.11 the copy closed up the spaces a word-wrap broke at
+/// (<c>alphabetagamma</c>) and the client re-parsed the line to put them back; these hold the framework
+/// to the fix that retired that, so the copy path can stay the framework's.
 /// </summary>
-public class SelectedTextTests
+public class PaneCopyTests
 {
     /// <summary>A control holding <paramref name="lines"/>, painted at <paramref name="width"/> so it wraps.</summary>
     private static MarkupControl Painted(int width, params string[] lines)
@@ -33,22 +35,12 @@ public class SelectedTextTests
     }
 
     [Test]
-    public async Task TheFrameworkAloneClosesUpAWrap()
-    {
-        // The defect this type exists for, stated against the framework so a release that fixes it says so.
-        var control = Painted(6, "alpha beta gamma");
-        Drag(control, 0, 0, 99, 99);
-
-        await Assert.That(control.GetSelectedText()).IsEqualTo("alphabetagamma");
-    }
-
-    [Test]
     public async Task EverySpaceAWrapTookIsPutBack()
     {
         var control = Painted(6, "alpha beta gamma");
         Drag(control, 0, 0, 99, 99);
 
-        await Assert.That(SelectedText.Of(control)).IsEqualTo("alpha beta gamma");
+        await Assert.That(control.GetSelectedText()).IsEqualTo("alpha beta gamma");
     }
 
     [Test]
@@ -57,7 +49,7 @@ public class SelectedTextTests
         var control = Painted(10, "alpha    beta");
         Drag(control, 0, 0, 99, 99);
 
-        await Assert.That(SelectedText.Of(control)).IsEqualTo("alpha    beta");
+        await Assert.That(control.GetSelectedText()).IsEqualTo("alpha    beta");
     }
 
     [Test]
@@ -67,7 +59,7 @@ public class SelectedTextTests
         var control = Painted(5, "abcdefghij");
         Drag(control, 0, 0, 99, 99);
 
-        await Assert.That(SelectedText.Of(control)).IsEqualTo("abcdefghij");
+        await Assert.That(control.GetSelectedText()).IsEqualTo("abcdefghij");
     }
 
     [Test]
@@ -76,7 +68,7 @@ public class SelectedTextTests
         var control = Painted(6, "alpha beta gamma", "one two three");
         Drag(control, 0, 0, 99, 99);
 
-        await Assert.That(SelectedText.Of(control)).IsEqualTo("alpha beta gamma\none two three");
+        await Assert.That(control.GetSelectedText()).IsEqualTo("alpha beta gamma\none two three");
     }
 
     [Test]
@@ -86,7 +78,7 @@ public class SelectedTextTests
         var control = Painted(6, "alpha beta gamma");
         Drag(control, 5, 0, 4, 1);
 
-        await Assert.That(SelectedText.Of(control)).IsEqualTo(" beta");
+        await Assert.That(control.GetSelectedText()).IsEqualTo(" beta");
     }
 
     [Test]
@@ -95,8 +87,7 @@ public class SelectedTextTests
         var control = Painted(6, "alpha beta gamma");
         Drag(control, 1, 1, 3, 1);
 
-        await Assert.That(SelectedText.Of(control)).IsEqualTo(control.GetSelectedText());
-        await Assert.That(SelectedText.Of(control)).IsEqualTo("et");
+        await Assert.That(control.GetSelectedText()).IsEqualTo("et");
     }
 
     [Test]
@@ -104,6 +95,6 @@ public class SelectedTextTests
     {
         var control = Painted(6, "alpha beta gamma");
 
-        await Assert.That(SelectedText.Of(control)).IsEmpty();
+        await Assert.That(control.GetSelectedText()).IsEmpty();
     }
 }

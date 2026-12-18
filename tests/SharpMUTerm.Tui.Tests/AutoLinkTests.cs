@@ -56,7 +56,9 @@ public class AutoLinkTests
     [Test]
     public async Task AWrappedUrlIsOneLinkAcrossBothRows()
     {
-        const string url = "https://example.org/news/2026/the-long-winter-patch-notes?from=board#changes";
+        // Longer than the pane: the client wraps at spaces first, so a URL that fits a row is moved to a row
+        // of its own rather than split.
+        const string url = "https://example.org/news/2026/the-long-winter-patch-notes-for-every-realm-and-every-guild?from=board#changes";
 
         // A narrow terminal, then split in two: the pane is a fraction of the row the emulator would have
         // done its own detection over, which is the whole situation being reproduced.

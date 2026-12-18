@@ -9,7 +9,7 @@ namespace SharpMUTerm.Tui;
 /// The two hit tests the framework does for a click and does not offer for a hover: which link of a
 /// <see cref="MarkupControl"/> is under a cell, and which tab of a <see cref="TabControl"/>. Both are read
 /// out of the geometry the control's own last paint recorded, by reflection, because that geometry is
-/// private (SharpConsoleUI 2.7.8). <see cref="SelectedText"/> reads the same paint cache the same way.
+/// private (SharpConsoleUI 2.11.1).
 /// <para>
 /// Anything unexpected answers "nothing here" rather than throwing: a renamed field costs the hover cue
 /// and nothing else, and <c>FrameworkHitTestTests</c> fails on the release that renames it.
@@ -20,7 +20,8 @@ internal static class FrameworkHitTests
     private const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
 
     private static readonly FieldInfo? RowLinksField = typeof(MarkupControl).GetField("_cachedRowLinks", Private);
-    private static readonly FieldInfo? RowPaintXField = typeof(MarkupControl).GetField("_cachedRowPaintX", Private);
+    private static readonly MethodInfo? RowPaintXMethod =
+        typeof(MarkupControl).GetMethod("GetRowPaintX", Private, null, [typeof(int)], null);
     private static readonly FieldInfo? OriginYField = typeof(MarkupControl).GetField("_cachedOriginY", Private);
     private static readonly FieldInfo? LockField = typeof(MarkupControl).GetField("_selectionLock", Private);
 
@@ -29,7 +30,7 @@ internal static class FrameworkHitTests
 
     /// <summary>Whether every private member these read is still where it was.</summary>
     internal static bool Available =>
-        RowLinksField is not null && RowPaintXField is not null && OriginYField is not null && LockField is not null
+        RowLinksField is not null && RowPaintXMethod is not null && OriginYField is not null && LockField is not null
         && TabAtX is not null;
 
     /// <summary>
@@ -38,7 +39,7 @@ internal static class FrameworkHitTests
     /// </summary>
     internal static (LinkSpan Span, int Row, int PaintX)? LinkAt(MarkupControl control, int x, int y)
     {
-        if (RowLinksField is null || RowPaintXField is null || OriginYField is null || LockField?.GetValue(control) is not { } gate)
+        if (RowLinksField is null || RowPaintXMethod is null || OriginYField is null || LockField?.GetValue(control) is not { } gate)
         {
             return null;
         }
@@ -56,7 +57,7 @@ internal static class FrameworkHitTests
                 return null;
             }
 
-            var paintX = RowPaintXField.GetValue(control) is int[] xs && row < xs.Length ? xs[row] : 0;
+            var paintX = RowPaintXMethod.Invoke(control, [row]) is int px ? px : 0;
             foreach (var span in spans)
             {
                 if (span.Contains(x - paintX))
