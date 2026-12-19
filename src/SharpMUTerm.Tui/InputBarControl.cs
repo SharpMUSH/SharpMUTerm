@@ -57,9 +57,6 @@ internal sealed class InputBarControl : MultilineEditControl,
     private static readonly MethodInfo? WrappedLinesMethod = typeof(MultilineEditControl).GetMethod(
         "GetWrappedLines", BindingFlags.Instance | BindingFlags.NonPublic, [typeof(int)]);
 
-    private static readonly FieldInfo? VerticalScrollField = typeof(MultilineEditControl).GetField(
-        "_verticalScrollOffset", BindingFlags.Instance | BindingFlags.NonPublic);
-
     private readonly PadGutter _gutter;
     private bool _armed = true;
     private int _minRows = 3;
@@ -584,21 +581,22 @@ internal sealed class InputBarControl : MultilineEditControl,
     /// caret sits until it is typed; the editor puts a caret at the end of a full row one cell past the
     /// text, which on this bar is off the control (<see cref="GetLogicalCursorPosition"/> moves it down).
     /// <para>
-    /// Read by reflection because the public measure (<c>GetLogicalContentSize</c>) wraps at the width of
-    /// the last paint, so it runs a frame behind every resize; falls back to it if the private method is
-    /// ever renamed.
+    /// The count is the editor's public <see cref="MultilineEditControl.GetWrappedLineCount"/> (SharpConsoleUI 2.12),
+    /// which wraps at the width asked for rather than the last paint's. Whether the last row is full still needs that
+    /// row's text, which nothing public gives, so it is read by reflection; a rename only loses the extra row.
     /// </para>
     /// </summary>
     private int WrappedRowCount(int fieldWidth)
     {
-        if (WrappedLinesMethod?.Invoke(this, [fieldWidth]) is not IList rows || rows.Count == 0)
+        var count = Math.Max(1, GetWrappedLineCount(fieldWidth));
+        if (WrappedLinesMethod?.Invoke(this, [fieldWidth]) is not IList { Count: > 0 } rows)
         {
-            return Math.Max(1, GetLogicalContentSize().Height);
+            return count;
         }
 
         var last = rows[rows.Count - 1];
         var text = last?.GetType().GetProperty("DisplayText")?.GetValue(last) as string ?? string.Empty;
-        return rows.Count + (text.Length > 0 && UnicodeWidth.GetStringWidth(text) >= fieldWidth ? 1 : 0);
+        return count + (text.Length > 0 && UnicodeWidth.GetStringWidth(text) >= fieldWidth ? 1 : 0);
     }
 
     /// <inheritdoc/>
@@ -606,18 +604,9 @@ internal sealed class InputBarControl : MultilineEditControl,
     {
         var width = Width ?? constraints.MaxWidth;
         var rows = WrappedRowCount(FieldWidth(width));
+        // A bar that grows lets the rows it scrolled past back into view: since SharpConsoleUI 2.12 the editor clamps
+        // its own scroll to the rows a taller viewport leaves (it used to show the second row and a blank).
         ViewportHeight = InputLayout.Height(rows, MinRows, MaxRows);
-
-        // A bar that grows lets the rows it scrolled past back into view. The editor scrolled to keep the caret on a
-        // row the viewport did not yet have (a newline typed into a one-row bar), and nothing in it scrolls back when
-        // the viewport is made taller: the bar would grow to two rows and show the second and a blank. Private, so by
-        // reflection, and a rename only costs that frame.
-        var most = Math.Max(0, rows - ViewportHeight);
-        if (VerticalScrollOffset > most)
-        {
-            VerticalScrollField?.SetValue(this, most);
-        }
-
         return base.MeasureDOM(constraints);
     }
 

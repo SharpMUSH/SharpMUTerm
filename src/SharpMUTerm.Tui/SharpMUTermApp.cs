@@ -457,7 +457,8 @@ internal sealed partial class SharpMUTermApp : IAsyncDisposable
     /// <summary>
     /// Where each window's newest line was when the reader last did anything, by window id.
     /// <para>
-    /// It is tracked forward, on every input event, rather than found retroactively when the return
+    /// It is tracked forward, on every input event and on the terminal's focus-out (which pins it to the moment
+    /// the reader left), rather than found retroactively when the return
     /// arrives, because there is nothing in the buffer to find it by: a <see cref="PaneLine"/>'s stamp is
     /// <em>formatted text</em> and not a time, so the buffer cannot be searched for "the first line newer
     /// than this instant". Widening <c>PaneLine</c> to carry an arrival time would touch every append and
@@ -465,20 +466,6 @@ internal sealed partial class SharpMUTermApp : IAsyncDisposable
     /// </para>
     /// </summary>
     private readonly Dictionary<string, int> _awayPending = new(StringComparer.Ordinal);
-
-    /// <summary>
-    /// Where each window's newest line was at the input <em>before</em> the last one — which is the
-    /// boundary an away bar is actually drawn at.
-    /// <para>
-    /// <b>The same ordering trap the clock has, one field over.</b> The terminal's focus report arrives
-    /// disguised as a Tab keypress, so by the time the return is recognised that keypress has already
-    /// been through <see cref="NoteReaderInput"/> and moved <see cref="_awayPending"/> to the end of a
-    /// buffer full of lines the reader never saw. Reading it there finds nothing missed and draws no bar
-    /// at all. <see cref="TerminalFocusWatcher.TryTakeAsReturn"/> measures its gap from the input before
-    /// the Tab for exactly this reason; so does this.
-    /// </para>
-    /// </summary>
-    private readonly Dictionary<string, int> _awayBoundary = new(StringComparer.Ordinal);
 
     /// <summary>
     /// The away bar each window is currently carrying, by window id. At most one per window: a return
@@ -491,12 +478,9 @@ internal sealed partial class SharpMUTermApp : IAsyncDisposable
     /// Where the lines the reader has not seen begin, per window, for the windows that have any: the
     /// buffer index of the first line that landed while the window was not <em>caught up</em>.
     /// <para>
-    /// <b>Recorded forwards, unlike <see cref="_awayBoundary"/> beside it.</b> The terminal boundary has
-    /// to be reconstructed from the last input before the reader vanished, because a terminal reports
-    /// focus-<em>in</em> and this client cannot see focus-out at all. This one needs none of that
-    /// machinery: a line arrives, the window either is or is not caught up, and if it is not then this is
-    /// the boundary. Exact rather than approximate, and one comparison in a method that already runs per
-    /// line.
+    /// <b>Recorded forwards, like <see cref="_awayPending"/> beside it.</b> A line arrives, the window either
+    /// is or is not caught up, and if it is not then this is the boundary. Exact, and one comparison in a
+    /// method that already runs per line.
     /// </para>
     /// <para>
     /// <see cref="Workspace.IsCaughtUp"/> and not <c>IsVisible</c>, which is already the rule the unread
@@ -865,10 +849,8 @@ internal sealed partial class SharpMUTermApp : IAsyncDisposable
         _system = new ConsoleWindowSystem(host.Driver, options);
         _frameworkLog = _diagnostics.Forward(_system.LogService);
 
-        // Built here so the app always has one to ask, and inert unless something turns it on. Nothing
-        // reaches the terminal until Run() starts it, which is the same shape as the save/logRoot/restore
-        // family one layer out: an app that is not the live entry point must not write to the developer's
-        // terminal any more than it writes to their configuration.
+        // Built here so the app always has one to ask, and inert unless the host's driver reports focus. It
+        // writes nothing to the terminal: asking for reports, and turning them off on exit, are the driver's.
         _focus = new TerminalFocusWatcher(
             _system.ConsoleDriver,
             _time,
@@ -876,7 +858,9 @@ internal sealed partial class SharpMUTermApp : IAsyncDisposable
         // The watcher listens to the driver, which raises input on its own reader thread; everything past
         // these two handlers is UI-thread state. OnUiThread runs inline when it already is one.
         _focus.Input += at => OnUiThread(() => NoteReaderInput(at));
+        _focus.Left += () => OnUiThread(NoteReaderLeft);
         _focus.Returned += away => OnUiThread(() => MarkWhereTheReaderLeft(away));
+        _focus.Start();
         WireAttention();
 
         _header = Controls.Markup(HeaderMarkup()).StickyTop().Build();
@@ -1146,6 +1130,7 @@ internal sealed partial class SharpMUTermApp : IAsyncDisposable
         // handler would only ever see the *source* pane. The driver stream carries every frame in
         // desktop cells, which is exactly what a drag between panes needs.
         _system.ConsoleDriver.MouseEvent += OnDriverMouseEvent;
+        _system.PreviewMouseEvent += OnPreviewMouseEvent;
         RegisterGlobalShortcuts();
 
         // Before the window is shown, so the first frame already has the panes' previous content in
@@ -1171,9 +1156,6 @@ internal sealed partial class SharpMUTermApp : IAsyncDisposable
     {
         ScheduleStartup(startup ?? Array.Empty<StartupConnection>());
 
-        // Here and not in the constructor: this is the one method that means "there is a live terminal
-        // in front of this app", and asking a terminal to report focus is a write to it.
-        _focus.Start();
         int exitCode;
         try
         {
@@ -1183,9 +1165,6 @@ internal sealed partial class SharpMUTermApp : IAsyncDisposable
         }
         finally
         {
-            // Focus reporting is turned off as the loop ends rather than at disposal, which the live entry point never
-            // reaches: left on, the shell (or the new version an update execs into this terminal) gets ESC [ I.
-            _focus.Stop();
             Host.CellMetrics?.Dispose();
         }
 
@@ -3954,7 +3933,6 @@ internal sealed partial class SharpMUTermApp : IAsyncDisposable
             // read it as "the reader has seen everything" silently drew no bar for any window that
             // opened while they were away, which is every spawn window a busy absence creates.
             _awayPending[windowId] = 0;
-            _awayBoundary[windowId] = 0;
         }
 
         // The moment a boundary is made: a line landing in a window the reader is not watching. Before
@@ -4000,11 +3978,6 @@ internal sealed partial class SharpMUTermApp : IAsyncDisposable
             if (_awayPending.TryGetValue(windowId, out var pending))
             {
                 _awayPending[windowId] = Math.Max(0, pending - excess);
-            }
-
-            if (_awayBoundary.TryGetValue(windowId, out var boundary))
-            {
-                _awayBoundary[windowId] = Math.Max(0, boundary - excess);
             }
 
             if (_missedFrom.TryGetValue(windowId, out var missed))
@@ -4198,19 +4171,40 @@ internal sealed partial class SharpMUTermApp : IAsyncDisposable
         // freezing leaves the live control empty, so a stale anchor merely yields nothing, but after a
         // thaw the rows exist again and it hands over real text nobody dragged across.
         //
-        // MarkupControl.SetContent does not do this itself — only its append path does
-        // (OnContentAppended) — so it cannot be left to the framework.
+        // Since SharpConsoleUI 2.12 MarkupControl.SetContent drops a selection itself whenever the lines differ;
+        // the clear stays here so the rule is ours and does not depend on that.
         //
         // The one exception is a re-feed that changes colours and nothing else (a theme change,
         // RestylePaneLines): every row holds the same text in the same place, so the selection still
         // describes exactly what was dragged across, and dropping it would punish a reader for opening F7.
+        // The framework cannot tell a recolour from new text, so the selection it drops is put back.
+        var kept = keepSelection && control.HasSelection;
         if (!keepSelection)
         {
             control.ClearSelection();
         }
 
         control.SetContent(markup);
+        if (kept && !control.HasSelection)
+        {
+            KeepSelection(control);
+        }
     }
+
+    /// <summary>
+    /// <c>MarkupControl.ClearSelection</c> only lowers <c>_hasSelection</c>: the anchors stay, and the window's
+    /// <c>SelectionManager</c> still names the control. Raising the flag again is the whole restore. Private, so by
+    /// reflection; a rename costs the selection over a theme change and nothing else
+    /// (<c>ThemeRepaintTests.ASelectionSurvivesTheSwitch</c> fails on the release that does it).
+    /// </summary>
+    private static void KeepSelection(MarkupControl control)
+    {
+        HasSelectionField?.SetValue(control, true);
+        control.Invalidate(SharpConsoleUI.Invalidation.Repaint);
+    }
+
+    private static readonly System.Reflection.FieldInfo? HasSelectionField = typeof(MarkupControl).GetField(
+        "_hasSelection", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
 
     /// <summary>
     /// Turns the output views' timestamp column on or off and repaints what is already on screen, which
@@ -4348,7 +4342,6 @@ internal sealed partial class SharpMUTermApp : IAsyncDisposable
         NoteAttended();
         foreach (var (windowId, buffer) in _lines)
         {
-            _awayBoundary[windowId] = _awayPending.GetValueOrDefault(windowId);
             _awayPending[windowId] = buffer.Count;
         }
 
@@ -4389,13 +4382,13 @@ internal sealed partial class SharpMUTermApp : IAsyncDisposable
 
             var buffer = _lines[windowId];
 
-            // Two boundaries can exist for one window, and the *older* wins. This one is reconstructed
-            // from the input before the last — so a reader who typed after lines landed in a window they
+            // Two boundaries can exist for one window, and the *older* wins. This one is where the reader
+            // was when they left the terminal — so a reader who typed after lines landed in a window they
             // could not see has a terminal boundary at the end of it, saying they missed nothing. The
             // window's own boundary was recorded when the first of those lines arrived and knows better.
             // Taking this one unconditionally moved the bar down past the very lines it was made for, or
             // dropped it entirely; still one bar per window, marking the earlier of the two absences.
-            var boundary = _awayBoundary.GetValueOrDefault(windowId);
+            var boundary = _awayPending.GetValueOrDefault(windowId);
             if (_missedFrom.TryGetValue(windowId, out var missedFrom))
             {
                 boundary = Math.Min(boundary, missedFrom);
@@ -4428,12 +4421,8 @@ internal sealed partial class SharpMUTermApp : IAsyncDisposable
         // the unread badges are both read off that fact.
         SyncScrollbackState();
 
-        // The reader is back and this is where they are now, so the next absence measures from here
-        // rather than from the keystroke before the last one.
-        foreach (var (windowId, buffer) in _lines)
-        {
-            _awayPending[windowId] = _awayBoundary[windowId] = buffer.Count;
-        }
+        // The reader is back and this is where they are now, so the next absence measures from here.
+        NoteReaderLeft();
     }
 
     /// <summary>
@@ -5119,11 +5108,6 @@ internal sealed partial class SharpMUTermApp : IAsyncDisposable
             _awayPending[windowId] = Moved(pending, at, n);
         }
 
-        if (_awayBoundary.TryGetValue(windowId, out var boundary))
-        {
-            _awayBoundary[windowId] = Moved(boundary, at, n);
-        }
-
         if (_missedFrom.TryGetValue(windowId, out var missed))
         {
             _missedFrom[windowId] = Moved(missed, at, n);
@@ -5275,11 +5259,6 @@ internal sealed partial class SharpMUTermApp : IAsyncDisposable
         if (_awayPending.TryGetValue(windowId, out var pending) && pending > at)
         {
             _awayPending[windowId] = pending - 1;
-        }
-
-        if (_awayBoundary.TryGetValue(windowId, out var boundary) && boundary > at)
-        {
-            _awayBoundary[windowId] = boundary - 1;
         }
 
         if (_missedFrom.TryGetValue(windowId, out var missed) && missed > at)
@@ -5499,20 +5478,21 @@ internal sealed partial class SharpMUTermApp : IAsyncDisposable
 
     /// <summary>
     /// Drives the return the terminal's focus report would have driven. The seam a headless test uses:
-    /// <see cref="ClientHost.Headless"/> reports no focus by design, so the
-    /// rule that recognises a return is tested against the watcher directly and what the client *does*
-    /// with one is tested here.
-    /// <para>
-    /// It notes an input first because the real thing does: a focus report arrives as a Tab keypress,
-    /// which has been through <see cref="NoteReaderInput"/> before anything recognises it as a return.
-    /// A seam that skipped that step would read a different boundary from the one that ships, which is
-    /// the whole failure mode <see cref="_awayBoundary"/> exists to describe.
-    /// </para>
+    /// <see cref="ClientHost.Headless"/> reports no focus by design, so the rule that recognises a return is
+    /// tested against the watcher directly and what the client *does* with one is tested here.
     /// </summary>
-    internal void SimulateReturnFromAway(TimeSpan away)
+    internal void SimulateReturnFromAway(TimeSpan away) => MarkWhereTheReaderLeft(away);
+
+    /// <summary>
+    /// Records where the reader is without counting an input: on a focus-out, the exact place they left, and after
+    /// a return, where they are now. Bars already drawn are left alone; only a real input reads one.
+    /// </summary>
+    private void NoteReaderLeft()
     {
-        _focus.NoteInput();
-        MarkWhereTheReaderLeft(away);
+        foreach (var (windowId, buffer) in _lines)
+        {
+            _awayPending[windowId] = buffer.Count;
+        }
     }
 
     /// <summary>The away bar a window is carrying, by its index in that window's line buffer, or null.</summary>
@@ -7753,35 +7733,6 @@ internal sealed partial class SharpMUTermApp : IAsyncDisposable
         }
 
         RegisterCharacterJumps();
-        RegisterFocusReportTab();
-    }
-
-    /// <summary>
-    /// Registers bare Tab, because a terminal reporting that its window regained focus arrives here as
-    /// one — see <see cref="TerminalFocusWatcher"/> for why that is the only channel there is.
-    /// <para>
-    /// <b>It is deliberately not in <see cref="MacroKeys.AppShortcuts"/>.</b> That table is what F4 reads
-    /// to tell a user which chords the application has taken, and every entry in it is taken outright.
-    /// This one is not: it declines all but a vanishing fraction of the Tabs it sees, and a real Tab
-    /// still reaches <see cref="InputBarControl"/>'s sibling cycle and the settings screens exactly as it
-    /// did before. Listing it would tell users a key was gone that is not gone, which is the same class
-    /// of lie the <c>⌃Tab</c> claim was — a chord advertised as claimed that could never have matched.
-    /// </para>
-    /// <para>
-    /// Registered only when the watcher is live, so on Windows and headless nothing is claimed at all
-    /// and the framework's Tab pipeline is untouched.
-    /// </para>
-    /// </summary>
-    private void RegisterFocusReportTab()
-    {
-        if (!_focus.IsEnabled)
-        {
-            return;
-        }
-
-        Func<bool> action = _focus.TryTakeAsReturn;
-        _system.RegisterGlobalShortcut((ConsoleModifiers)0, ConsoleKey.Tab, action);
-        _shortcuts[((ConsoleModifiers)0, ConsoleKey.Tab)] = action;
     }
 
     /// <summary>
@@ -11863,8 +11814,8 @@ internal sealed partial class SharpMUTermApp : IAsyncDisposable
         }
 
         LastSixelOverlay = output;
-        _system.ConsoleDriver.WriteClipboardOsc52(BeginSynchronizedUpdate);
-        _system.EnqueueOnUIThread(() => _system.ConsoleDriver.WriteClipboardOsc52(output + EndSynchronizedUpdate));
+        _system.ConsoleDriver.WriteRaw(BeginSynchronizedUpdate);
+        _system.EnqueueOnUIThread(() => _system.ConsoleDriver.WriteRaw(output + EndSynchronizedUpdate));
     }
 
     /// <summary>Hands every slot back to kitty's own configuration, if this client set any.</summary>
@@ -11879,14 +11830,11 @@ internal sealed partial class SharpMUTermApp : IAsyncDisposable
         EmitColourControl(KittyTransparentColours.Reset);
     }
 
-    /// <summary>
-    /// Through the driver's one raw write that is serialised against frame painting, as
-    /// <see cref="TerminalFocusWatcher"/> asks for focus reports.
-    /// </summary>
+    /// <summary>Through the driver's raw write, which is serialised against frame painting.</summary>
     private void EmitColourControl(string sequence)
     {
         LastColourControl = sequence;
-        _system.ConsoleDriver.WriteClipboardOsc52(sequence);
+        _system.ConsoleDriver.WriteRaw(sequence);
     }
 
     /// <summary>
@@ -12368,6 +12316,10 @@ internal sealed partial class SharpMUTermApp : IAsyncDisposable
         tabs.InactiveUnfocusedBackgroundColor = restBg;
         tabs.InactiveFocusedForegroundColor = restFg;
         tabs.InactiveUnfocusedForegroundColor = restFg;
+
+        // The │ between chips and the ─ filling the strip are the panes' own rule, not the framework's fixed grey
+        // (SharpConsoleUI 2.12's SeparatorColor), so the strip follows the theme like every other divider.
+        tabs.SeparatorColor = ToColor(WorkspacePalette.Rule(_theme));
     }
 
     /// <summary>Builds a leaf pane's tab strip from its window ids, tracking it under its pane id.</summary>
@@ -12733,9 +12685,8 @@ internal sealed partial class SharpMUTermApp : IAsyncDisposable
     /// </summary>
     internal string? SimulateKey(ConsoleKeyInfo key)
     {
-        // Every key the reader presses, so the pending away marks move with them and a Tab can be told
-        // from the terminal's focus report by the gap in front of it. In the live client this arrives
-        // from the driver, which a headless harness never runs.
+        // Every key the reader presses, so the pending away marks move with them. In the live client this
+        // arrives from the driver, which a headless harness never runs.
         _focus.NoteInput();
 
         // The framework runs a global shortcut before the window sees the key at all, so the harness
@@ -13790,24 +13741,33 @@ internal sealed partial class SharpMUTermApp : IAsyncDisposable
         // thread; the copy is because the driver may reuse its list.
         var frame = flags.ToList();
         OnUiThread(() => OnPointerFrame(frame, point));
-        try
+        RouteDriverMouseEvent(frame, point);
+    }
+
+    /// <summary>
+    /// Takes the button flags off a press the client answers itself before the framework dispatches it
+    /// (<c>ConsoleWindowSystem.PreviewMouseEvent</c>, SharpConsoleUI 2.12), leaving it a pointer movement: a press on a
+    /// tab strip's <c>+N ▾</c> chip, whose list is all it opens, and one on a strip row the host draws over, which is the
+    /// client's own (the divider, a window drag) and never the blank cell labels' under it. This client's own pointer
+    /// path reads the driver's frame and is unaffected. Before 2.12 the same flags were struck out of the driver's raw
+    /// list, which worked only because the framework happened to subscribe after this client.
+    /// </summary>
+    private void OnPreviewMouseEvent(object? sender, SharpConsoleUI.Events.MouseEventArgs args)
+    {
+        var flags = args.Flags.ToList();
+        var point = args.Position;
+        if (TakesTabOverflowPress(flags, point) | TakesNativeStripPress(flags, point))
         {
-            RouteDriverMouseEvent(flags, point);
-        }
-        finally
-        {
-            // A strip row the host draws over: the press is the client's own (the divider, a window drag), never the
-            // framework's, whose labels under it are blank cells. Struck last, so the tracker above saw the frame whole.
-            TakesNativeStripPress(flags, point);
+            args.Flags = flags;
         }
     }
 
     private void RouteDriverMouseEvent(List<MouseFlags> flags, System.Drawing.Point point)
     {
 
-        // A press on a tab strip's +N ▾ chip opens its list and nothing else: the framework, which reads this same list
-        // after us, is left a pointer movement rather than a click on the tab under the chip.
-        if (TakesTabOverflowPress(flags, point))
+        // A press on a tab strip's +N ▾ chip opens its list and nothing else (the framework is kept off it by
+        // OnPreviewMouseEvent); tested on a copy, since this frame is this client's own.
+        if (TakesTabOverflowPress(flags.ToList(), point))
         {
             return;
         }
@@ -15864,7 +15824,8 @@ internal sealed partial class SharpMUTermApp : IAsyncDisposable
         }
 
         _system.ConsoleDriver.MouseEvent -= OnDriverMouseEvent;
-        _focus.Dispose();           // and the terminal is told to stop reporting focus at nobody
+        _system.PreviewMouseEvent -= OnPreviewMouseEvent;
+        _focus.Dispose();           // and nothing listens for focus reports any more
         ResetTransparentColours();  // and kitty's colours go back to its own
         _sizeFlushTimer?.Dispose(); // nothing left to tell a server we are shutting down to
         _noticeTimer?.Dispose();    // and no row left to put a notice back on

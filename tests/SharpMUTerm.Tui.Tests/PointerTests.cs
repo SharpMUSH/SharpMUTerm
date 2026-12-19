@@ -64,12 +64,6 @@ public class PointerTests
         Scan(app).First(hit => hit.Target.Kind == PointerKind.Divider).Cell;
 
     [Test]
-    public async Task TheHitTestsTheHoverNeedsAreStillInTheFramework()
-    {
-        await Assert.That(FrameworkHitTests.Available).IsTrue();
-    }
-
-    [Test]
     public async Task TheLineBetweenTwoPanesIsADividerThatResizesColumns()
     {
         var (app, _) = App("split");

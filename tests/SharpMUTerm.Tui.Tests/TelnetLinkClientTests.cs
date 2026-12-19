@@ -160,12 +160,20 @@ public class TelnetLinkClientTests
         await Assert.That(titles.Shown[^2..]).IsEquivalentTo(new[] { "Ann · Mush — SharpMUTerm", "Bea · Mush — SharpMUTerm" });
     }
 
+    /// <summary>The title goes through the driver's own OSC 2, which strips what could end it early and keeps the stack.</summary>
     [Test]
-    public async Task TheTerminalsTitleSequenceCannotBeEndedEarly()
+    public async Task TheTerminalsTitleIsTheDriversToWrite()
     {
-        var sequence = TerminalTitle.Sequence("Ann\u0007@\u001b\\Mush");
+        var driver = new RecordingConsoleDriver();
+        var title = new TerminalTitle(driver);
 
-        await Assert.That(sequence).IsEqualTo("\u001b]2;Ann@\\Mush\u001b\\");
+        title.Show("Ann · Mush — SharpMUTerm");
+        title.Restore();
+
+        await Assert.That(driver.Titles).IsEquivalentTo(
+            new[] { "Ann · Mush — SharpMUTerm", null },
+            TUnit.Assertions.Enums.CollectionOrdering.Matching);
+        await Assert.That(driver.Written).IsEmpty();
     }
 
     private sealed class Reader : IAnnouncer

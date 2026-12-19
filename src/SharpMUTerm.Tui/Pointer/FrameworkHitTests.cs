@@ -1,89 +1,50 @@
-using System.Collections;
-using System.Reflection;
 using SharpConsoleUI.Controls;
 using SharpConsoleUI.Parsing;
 
 namespace SharpMUTerm.Tui;
 
 /// <summary>
-/// The two hit tests the framework does for a click and does not offer for a hover: which link of a
-/// <see cref="MarkupControl"/> is under a cell, and which tab of a <see cref="TabControl"/>. Both are read
-/// out of the geometry the control's own last paint recorded, by reflection, because that geometry is
-/// private (SharpConsoleUI 2.11.1).
-/// <para>
-/// Anything unexpected answers "nothing here" rather than throwing: a renamed field costs the hover cue
-/// and nothing else, and <c>FrameworkHitTestTests</c> fails on the release that renames it.
-/// </para>
+/// The two hit tests a hover needs, over the framework's own public ones (SharpConsoleUI 2.12:
+/// <see cref="MarkupControl.LinkAt"/> and <see cref="TabControl.HitTest"/>). Both answer from where the control's
+/// last paint put things, the record a click is tested against, so a hover agrees with what a click would do.
+/// They read private paint geometry by reflection until 2.12 made them public.
 /// </summary>
 internal static class FrameworkHitTests
 {
-    private const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
-
-    private static readonly FieldInfo? RowLinksField = typeof(MarkupControl).GetField("_cachedRowLinks", Private);
-    private static readonly MethodInfo? RowPaintXMethod =
-        typeof(MarkupControl).GetMethod("GetRowPaintX", Private, null, [typeof(int)], null);
-    private static readonly FieldInfo? OriginYField = typeof(MarkupControl).GetField("_cachedOriginY", Private);
-    private static readonly FieldInfo? LockField = typeof(MarkupControl).GetField("_selectionLock", Private);
-
-    private static readonly MethodInfo? TabAtX =
-        typeof(TabControl).GetMethod("GetTabIndexAtX", Private, null, [typeof(int)], null);
-
-    /// <summary>Whether every private member these read is still where it was.</summary>
-    internal static bool Available =>
-        RowLinksField is not null && RowPaintXMethod is not null && OriginYField is not null && LockField is not null
-        && TabAtX is not null;
-
     /// <summary>
     /// The link at a cell of <paramref name="control"/>, measured from the control's own top-left (what the
-    /// framework hands <c>ProcessMouseEvent</c>), with the columns it covers on that row; or null.
+    /// framework hands <c>ProcessMouseEvent</c>), with the control-relative column its run starts at on that row; or
+    /// null.
     /// </summary>
-    internal static (LinkSpan Span, int Row, int PaintX)? LinkAt(MarkupControl control, int x, int y)
+    internal static (LinkSpan Span, int Start)? LinkAt(MarkupControl control, int x, int y)
     {
-        if (RowLinksField is null || RowPaintXMethod is null || OriginYField is null || LockField?.GetValue(control) is not { } gate)
+        if (control.LinkAt(x, y) is not { } span)
         {
             return null;
         }
 
-        lock (gate)
+        // The span's columns are counted from where its row was painted, which alignment and margins move; the run
+        // on screen is found by walking to its first cell, which is never more than the link's own width.
+        var start = x;
+        while (start > 0 && control.LinkAt(start - 1, y) is { } left && Same(left, span))
         {
-            if (RowLinksField.GetValue(control) is not IList rows || OriginYField.GetValue(control) is not int originY)
-            {
-                return null;
-            }
-
-            var row = y - originY;
-            if (row < 0 || row >= rows.Count || rows[row] is not List<LinkSpan> spans)
-            {
-                return null;
-            }
-
-            var paintX = RowPaintXMethod.Invoke(control, [row]) is int px ? px : 0;
-            foreach (var span in spans)
-            {
-                if (span.Contains(x - paintX))
-                {
-                    return (span, row, paintX);
-                }
-            }
-
-            return null;
+            start--;
         }
+
+        return (span, start);
     }
 
     /// <summary>
-    /// The index of the tab whose label is at column <paramref name="x"/> of the strip (control-relative,
-    /// on the header row), or -1. The framework's own: a scrolled strip is hit-tested against the tabs it
-    /// actually drew.
+    /// The index of the tab whose label (or close button) is at column <paramref name="x"/> of the strip's header
+    /// row, control-relative, or -1. A scrolled strip is hit-tested against the tabs it actually drew.
     /// </summary>
     internal static int TabAt(TabControl tabs, int x)
     {
-        try
-        {
-            return TabAtX?.Invoke(tabs, [x]) is int index ? index : -1;
-        }
-        catch (TargetInvocationException)
-        {
-            return -1;
-        }
+        var hit = tabs.HitTest(x, tabs.Margin.Top);
+        return hit.Zone is TabHitZone.Tab or TabHitZone.CloseButton ? hit.TabIndex : -1;
     }
+
+    private static bool Same(LinkSpan a, LinkSpan b) =>
+        a.StartCol == b.StartCol && a.EndCol == b.EndCol && a.LinkIndex == b.LinkIndex
+        && string.Equals(a.Url, b.Url, StringComparison.Ordinal);
 }

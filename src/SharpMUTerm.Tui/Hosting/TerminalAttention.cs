@@ -45,30 +45,41 @@ internal enum TerminalNotify
 
 /// <summary>
 /// The terminal's way to get attention: kitty's <c>OSC 99</c> where the terminal is kitty, <c>OSC 777</c> where it is
-/// one of the terminals that read it, else a bell. Written through the driver's one raw write that is serialised
-/// against frame painting, the path <see cref="TerminalTitle"/> and <see cref="TerminalFocusWatcher"/> use.
+/// one of the terminals that read it, else a bell. Written through the driver's <see cref="IConsoleDriver.WriteRaw"/>,
+/// which is serialised against frame painting.
 /// <para>
-/// <b>A terminal cannot tell the client it is in the background</b> (its focus-out report is dropped by the
-/// framework's parser, see <see cref="TerminalFocusWatcher"/>), so <see cref="Focused"/> is null. kitty decides for
-/// itself (<c>o=unfocused</c>); for the others the client asks only after a stretch with no input.
+/// <b>Focus is the terminal's report</b> (<see cref="IConsoleDriver.FocusChanged"/>, SharpConsoleUI 2.12, asked for
+/// only where <see cref="ClientHost.FocusReporting"/> is on). Until the first report <see cref="Focused"/> is null —
+/// a terminal that does not implement mode 1004 never says — and the client falls back on a stretch with no input.
+/// kitty also decides for itself (<c>o=unfocused</c>).
 /// </para>
 /// </summary>
-internal sealed class TerminalAttention(IConsoleDriver driver, TerminalNotify kind) : IAttention
+internal sealed class TerminalAttention : IAttention
 {
     /// <summary>The longest a title or body is written into an escape.</summary>
     internal const int MaxText = 200;
 
+    private readonly IConsoleDriver _driver;
+    private readonly TerminalNotify _kind;
     private int _sequence;
+    private volatile int _focused = -1;
 
-    public bool FiltersByFocus => kind == TerminalNotify.Osc99;
-
-    public bool? Focused => null;
-
-    public event Action<bool>? FocusChanged
+    public TerminalAttention(IConsoleDriver driver, TerminalNotify kind)
     {
-        add { }
-        remove { }
+        _driver = driver;
+        _kind = kind;
+        driver.FocusChanged += (_, e) =>
+        {
+            _focused = e.Focused ? 1 : 0;
+            FocusChanged?.Invoke(e.Focused);
+        };
     }
+
+    public bool FiltersByFocus => _kind == TerminalNotify.Osc99;
+
+    public bool? Focused => _focused < 0 ? null : _focused == 1;
+
+    public event Action<bool>? FocusChanged;
 
     /// <summary>Which escape this terminal reads, from what it says about itself.</summary>
     public static TerminalNotify Detect()
@@ -89,7 +100,7 @@ internal sealed class TerminalAttention(IConsoleDriver driver, TerminalNotify ki
     }
 
     public void Request(AttentionRequest request) =>
-        driver.WriteClipboardOsc52(Sequence(kind, request, ++_sequence));
+        _driver.WriteRaw(Sequence(_kind, request, ++_sequence));
 
     /// <summary>The bytes for <paramref name="request"/> in <paramref name="kind"/>'s escape.</summary>
     internal static string Sequence(TerminalNotify kind, AttentionRequest request, int id) => kind switch

@@ -88,10 +88,9 @@ fallbacks) for inline images/maps.
   probe, and `InlineImagePolicy` — the Kitty → Sixel → half-block → text degradation chain (no UI
   dependency). Inside the TUI the *pixels* are drawn by SharpConsoleUI's `ImageControl`; ours
   supplies the policy, because only the framework's renderer can put an image into compositor cells.
-  **Sixel inside the compositor is blocked upstream:** at SharpConsoleUI 2.7.8 (not rechecked at 2.11.1) `IImageRenderer` is still
-  `internal` and `ImageControl.ResolveRenderer()` is private, so no Sixel back-end can be injected —
-  and the framework ships none. Reopening it needs an upstream PR making `IImageRenderer` public and
-  `ResolveRenderer` overridable; nothing on our side unblocks it. `InlineImagePolicy` therefore
+  **Sixel inside the compositor is blocked upstream:** 2.12 made `IImageRenderer` public and `ImageControl.Renderer` settable, but
+  a renderer only fills a `CharacterBuffer`, and Sixel paints at the cursor outside the cell model, so the
+  framework still ships none and none can be written from here. `InlineImagePolicy` therefore
   degrades a Sixel-only terminal to half-block explicitly rather than pretending.
 - **Scripting** — sandboxed MoonSharp `ScriptHost` (world/output/trigger/alias/timer/gmcp/log), run per
   session by `SessionScripts`. Every rule kind asks for its `script` through one event,
@@ -520,8 +519,9 @@ fallbacks) for inline images/maps.
     selection. The thaw is the case with teeth — freezing leaves the live control empty, so a stale anchor
     merely yields nothing, while after a thaw the rows exist again and ⌃C hands over real text nobody
     dragged across (`FreezingAndThawingDropsTheSelectionRatherThanReAnchoringIt` copied `The Grand Plaza…`
-    before this moved). **`MarkupControl.SetContent` does not clear a selection** — only its append path
-    does (`OnContentAppended`) — so this cannot be left to the framework.
+    before this moved). Since 2.12 `MarkupControl.SetContent` clears a selection
+    itself when the lines change; a theme switch, which changes only colours, keeps it (`FeedRange(keepSelection)`
+    restores the control's private `_hasSelection` by reflection, `KeepSelection`: there is no public way to set one).
   - **The copy asks the window's `SelectionManager`, never the focused pane.** That manager owns the one
     active selection and clears the previous owner when a new one starts. The focused pane is the wrong
     question: pane selection moves on ⌃arrows, ⌃O and a tab click, and a press in a pane's *body* moves
@@ -592,47 +592,23 @@ fallbacks) for inline images/maps.
     off the app's existing `TimeProvider`, so tests move the clock rather than racing it, and
     `AwayDividerTests` sets the floor to zero so each suite asserts one rule.
 - **Coming back to the terminal leaves a bar where you were** (`AwayBarRenderer` + `TerminalFocusWatcher`,
-  Tui). The *other* absence, and the harder one, because a terminal reports focus-in and not focus-out —
-  so this boundary is reconstructed from the input before the last, where the window one above is
-  recorded forwards. Where a window has both, the **older wins**: a reader who typed after lines landed
-  in a window they could not see has a terminal boundary at the end of that buffer, claiming they missed
-  nothing, and the window's own boundary knows better. Still one bar per window.
-  Third of the boundary bars, and it earns its row the same way `FreezeBarRenderer` and
-  `RestoreBarRenderer` do: mark the *boundary*, never restyle the content. The signal is real terminal
-  focus reporting (`CSI ?1004h`) and **both halves of getting it are workarounds**, which is why they are
-  in one file. No released SharpConsoleUI asks for focus (verified against 2.5.18's string heap: `?2004`
-  is there, `?1004` is in no version), `IConsoleDriver` has no focus event, and `UnixStdinReader`
-  dispatches only key/paste/mouse. So we ask through `IConsoleDriver.WriteClipboardOsc52`, which is named
-  for its first customer and is really a verbatim raw write under the renderer's own `_consoleLock` — the
-  only public write serialised against frame painting — funnelled through one `EmitTerminalMode` so a
-  version that starts validating that payload is one line to fix. And focus-**in** is recognised as the
-  **bare Tab keypress that `AnsiInputParser.DispatchCsi` mistranslates it into** — `:511` reads a
-  trailing `I` as Tab, which is right for `ESC [ 1;5 I` = Ctrl+Tab and wrong for the bare form. Tab is
-  claimed through
-  `RegisterGlobalShortcut`'s **declining** overload, deliberately *not* through `MacroKeys.AppShortcuts`:
-  it declines nearly every Tab it sees, and listing it would tell F4's readers a key was gone that is not.
-  - **The watcher listens to the driver, so its `Input` runs on the driver's reader thread — and the app
-    marshals.** The framework's own key path does not run there (its driver handler only enqueues,
-    `ConsoleWindowSystem.cs:970-973`, and `InputCoordinator.ProcessInput` drains on the main loop), so
-    every other key handler here is on the UI thread and this one cannot be: a queued key arrives too
-    late to measure the gap in front of a focus-in Tab. `NoteInput` keeps its timestamps on the reader
-    thread; both subscriptions go through `OnUiThread`, because everything past them — pane buffers,
-    away marks, the controls they repaint — is the UI thread's. **Marshalling reorders, so the input is
+  Tui). The *other* absence. Since SharpConsoleUI 2.12 the driver does the terminal half: `NetConsoleDriverOptions.ReportFocus`
+  (set in `ClientHost.Terminal`, Unix only, `PlatformDecodesFocusReports`) writes `CSI ?1004h`, decodes `ESC [ I`/`ESC [ O`
+  and raises `IConsoleDriver.FocusChanged`. The watcher writes nothing. **A departure is now recorded**: focus-out sets
+  `_leftAt` and every window's `_awayPending` to its buffer's end (`NoteReaderLeft`), so the bar marks where the reader
+  *left*, not where they last typed; focus-in measures from the departure (else from the last input, for a terminal that
+  sent no focus-out) and draws the bar past `DefaultReturnThreshold`. Where a window has both this and the `NEW` boundary,
+  the **older wins**. Still one bar per window. Third of the boundary bars, and it earns its row the way
+  `FreezeBarRenderer` and `RestoreBarRenderer` do: mark the *boundary*, never restyle the content.
+  - **Through 2.11 both halves were workarounds** (`?1004h` through `WriteClipboardOsc52`, and focus-in read as the bare
+    Tab `AnsiInputParser` mistranslated `ESC [ I` into, claimed by a declining global shortcut). Both are gone; a Tab is
+    a Tab again.
+  - **The watcher listens to the driver, so its events run on the driver's reader thread — and the app marshals**
+    (`OnUiThread`), because everything past them is the UI thread's. **Marshalling reorders, so the input is
     numbered** (`InputCount`, carried by `Input`; `AwayMark.DrawnAfter` is the stamp): a note raised
-    before the return that drew a bar can be delivered after it, and would otherwise set `InputSince` on
-    a bar nobody has seen, retiring it to the keystroke that produced it.
-  - **Telling that Tab from a real one is a question about time, and the comparison must be against the
-    input *before* it.** The disguised focus-in is itself a `KeyPressed`, raised before `InputCoordinator`
-    reaches the global shortcuts, so measuring from the latest timestamp finds a gap of zero on every
-    return and the feature never fires — a bug indistinguishable from the terminal not supporting `?1004`.
-    **The same trap bit the boundary**, one field over: that keypress had already moved `_awayPending` to
-    the end of a buffer full of unseen lines, so `_awayBoundary` keeps the value from the input before it.
-    `SimulateReturnFromAway` notes an input first for that reason — a seam that skipped it would read a
-    boundary the shipping path never reads.
-  - **Focus-out is not recoverable.** `ESC [ O` has no case and is dropped as an `UnknownSequenceEvent`,
-    so a departure cannot be timestamped; the boundary is the last input event instead, which is seconds
-    off. **Unix only** — the Windows branch is a `Console.ReadKey` loop with its own reassembly, so
-    `?1004` must not be enabled there — and inert headless, because a harness pressing Tab must get a Tab.
+    before the return that drew a bar can be delivered after it, and would otherwise retire the bar to the
+    keystroke that produced it. **Pointer motion while away is not input** (`?1003` reports it over an unfocused window).
+  - **Unix only** — the Windows reader has no decoder for the reports — and inert headless.
   - **A bar off the fold is scrolled to** (`RevealAwayBar`), and without that the feature is invisible in
     the case that matters most — the reported defect. Come back to more lines than the pane holds and the
     bar is drawn far above the viewport, so *nothing on screen changes*; nothing else covers for it either,
@@ -662,8 +638,7 @@ fallbacks) for inline images/maps.
   - The bar is chrome: it never badges unread, never reaches the restore log (already free — that is fed
     from the session's line handlers, not the append seam), and a trim that takes it drops the mark with
     it. A window that gained nothing gets no bar.
-  - **`SimulateKey` used to discard a global shortcut's result** and swallow the key either way. Harmless
-    while every claim returned true; wrong the moment one declined, and it now honours the decline.
+  - **`SimulateKey` used to discard a global shortcut's result** and swallow the key either way; it honours a decline.
 - **Scrolling a pane back splits it** (`SharpMUTermApp.ScrollSplit.cs`, `ScrollSplitBarRenderer`; F7 ▸
   SCROLLBACK ▸ `split the pane when scrolled back`, on by default; the `scrollback-up`/`scrollback-split` views).
   History on top, a band (`── scrolled back 120 rows · End returns · ⌥F freezes ──`), the live tail below.
@@ -740,10 +715,8 @@ fallbacks) for inline images/maps.
     `TerminalView` before each grid resize as the view's width plus its margin, in cells). Folding a sidebar the host
     draws widens the cells; measured on them, the fold would cross back over the line and undo itself. A host that
     says nothing (the terminal, every test presenter) is measured on its cells.
-  - **A growing bar takes back the editor's scroll** (`InputBarControl.MeasureDOM`, `_verticalScrollOffset` by
-    reflection). The editor scrolls to keep the caret on a row the viewport does not have yet and never scrolls back
-    when the viewport grows, so a newline in a one-row bar drew the new row and a blank. The three-row floor had hidden
-    it; `NewlineKeyTests` caught it.
+  - **A growing bar used to take back the editor's scroll by reflection**; since 2.12 the editor clamps its offset when
+    the viewport grows, so a newline in a one-row bar draws both rows (`NewlineKeyTests`).
 - **A cell key row never wraps; it ladders** (`KeyLadder`, `LadderKey`, Tui). Rungs: full labels, parentheticals cut,
   `Short` labels, then keys dropped lowest `Drop` first (reading order is not drop order); `LadderKey.Keep` (the way
   out, the accept) is never dropped. F1 (`ComposeOverlay.FooterKeys`; the header no longer repeats the `⌥W` chip), the
@@ -975,9 +948,9 @@ fallbacks) for inline images/maps.
   - **The footer names ⌃S, ⌥L, ⌥W and Esc and nothing else.** No `⌃F find`: the control has a find *API* and
     no chord bound to it, and this screen is held to the same honesty rule as the settings screens. ⌥W is
     named only while a dictionary is open.
-  - **Spelling is a colour, not an underline** (`SpellChecker`, Core; `SpellingHighlighter`, Tui). The marks
-    go through `MultilineEditControl.SyntaxHighlighter`, whose tokens carry a foreground and nothing else;
-    an underline needs a styling hook upstream (the window's native editor draws a real one, see below). Hunspell via WeCantSpell.Hunspell, **no dictionary
+  - **Spelling is an underline** (`SpellChecker`, Core; `SpellingHighlighter`, Tui). The marks
+    go through `MultilineEditControl.SyntaxHighlighter`, whose tokens carry `Decorations` since 2.12 (`TextDecoration.Underline`,
+    no colour, so the word keeps its ink); the window's native editor draws a wavy one, see below. Hunspell via WeCantSpell.Hunspell, **no dictionary
     bundled**: `dictionaries/` beside `config.json`, then the system folders, chosen by the POSIX locale
     variables — not `CultureInfo`, because the build is `InvariantGlobalization` and every culture is the
     invariant one. The dictionary is opened the first time F1 opens, never at startup, and the app takes a
@@ -1241,7 +1214,7 @@ fallbacks) for inline images/maps.
     main one. They meet only in the driver. Closing the window sends ⌃Q, so it goes through `QuitOverlay`.
   - **`Program.RunLive` is the one composition root for both hosts** (`ClientHost` says what differs; see
     *One client, several hosts* below): same files, same save on exit. `--demo-config` in the window builds the app the snapshot way, saving nothing.
-    Focus reporting is off: its focus-in is a disguised Tab, and a window would only misread real Tabs.
+    Focus reporting is off: a window knows its own focus.
   - **A snapshot scene on a non-headless driver does not wait for its pictures** (`AwaitSnapshotPictures`):
     the Kitty transmit is UI-thread work, queued until the loop runs, so waiting before `Run` deadlocked.
   - **Block elements, box lines, rounded corners and powerline wedges are drawn as shapes** (`Shapes`), and
@@ -1344,10 +1317,8 @@ fallbacks) for inline images/maps.
   - **The menu is the ⌃P catalog's own entries** (`AddCommands`), so it cannot offer an action the keyboard
     lacks, and each says its key (`ShortHint`). A right-click on a link or output focuses that pane first,
     and on a tab activates it, so the entries act on what was clicked.
-  - **Link and tab hit tests read the framework's private paint geometry** (`FrameworkHitTests`:
-    `MarkupControl._cachedRowLinks`/`GetRowPaintX(int)`/`_cachedOriginY`, `TabControl.GetTabIndexAtX`).
-    A rename costs the hover and nothing else; `PointerTests.TheHitTestsTheHoverNeedsAreStillInTheFramework`
-    fails on the release that does it.
+  - **Link and tab hit tests are the framework's public ones** (`FrameworkHitTests`, since 2.12: `MarkupControl.LinkAt`,
+    walked left to find the span's first cell, and `TabControl.HitTest`). Through 2.11 they read private paint geometry.
   - **The window** (`WindowPointer` on the driver; `TerminalView`): the cursor from the target's shape (a
     window edge first), a tooltip after 500 ms, a faint plate over a link, tab or rail row, a native
     `ContextMenu` in the client's theme variant, and **overlay scrollbars** drawn over each pane's right
@@ -1355,7 +1326,7 @@ fallbacks) for inline images/maps.
     NAWS reports. A press on a bar is the window's and never reaches the client. A right press is sent as a
     whole click, because the menu takes the pointer and the release would never arrive.
   - **The terminal** (`TerminalPointer`): pointer shapes over OSC 22 on kitty, Ghostty and foot, through the
-    same raw write `?1004` uses. No tooltips, menus or scrollbars: nothing in a terminal can draw over cells
+    driver's `SetPointerShape` (2.12), which also puts the pointer back on exit. No tooltips, menus or scrollbars: nothing in a terminal can draw over cells
     without taking them.
   - Screenshots of the window's cues come from a real window under Xvfb, driven with XTest; `--render-png`
     has no pointer and cannot show them.
@@ -1556,8 +1527,8 @@ fallbacks) for inline images/maps.
     band's button → `ReturnToLiveTail` (End's and ⌃End's path).
   - **Presses**: the views hit only their tabs and buttons (`ICustomHitTest`); a press on the strip's empty run goes to
     the cells, where the strip row is the stacked divider (`HeaderFill` returns the whole row under `Tabs`) and
-    `TakesNativeStripPress` strikes the button flags after the client's own handlers, so the framework never selects
-    or closes a tab under the native one. `PaneTargetAt` says Nothing on a strip row.
+    `TakesNativeStripPress` strikes the button flags in `ConsoleWindowSystem.PreviewMouseEvent` (2.12, after gesture
+    recognition, before any window), so the framework never selects or closes a tab under the native one. `PaneTargetAt` says Nothing on a strip row.
   - **A native tab drags** (`SharpMUTermApp.TabDrag.cs`; Avalonia `DesktopLayer.TabDrag.cs`, `TabDragView`; Client
     `TabDragModel`, `TabDragStep`). A press pulled 5 px off a tab hands the pointer to the *layer* (the client tears the
     strips down for its drop preview, which would lose a strip's capture); each move goes to `TabStripOverlay.Drag` as a
@@ -2131,9 +2102,9 @@ draws ⌃P natively (`INativePalette`, null for the cell popup), whether it draw
   moves. A click opens a native menu in the window (`IPointerPresenter.ShowMenu(cell, MenuModel, dispatch)`) and a cell
   list (`_sendMenu`, digits) in a terminal; each entry is `win:<id>` through `RunTabOverflowEntry`, which refuses what
   the list did not offer. The keyboard's way to a hidden tab is ⌃P *Go to …* or ⌃N. **A press on the chip is taken
-  away from the framework** (`TakesTabOverflowPress`, in `OnDriverMouseEvent` on the input thread): the chip can sit
-  over the tail of a tab the framework drew, name or `×`, and the framework (subscribed later, inside `Run()`) would
-  select or close it on the same click. The button flags are struck from the shared list, leaving a movement; the chip
+  away from the framework** (`TakesTabOverflowPress`, in `OnPreviewMouseEvent` on the input thread): the chip can sit
+  over the tail of a tab the framework drew, name or `×`, and the framework would select or close it on the same
+  click. The button flags are struck from `args.Flags`, leaving a movement; the chip
   rects are a snapshot array published per frame. Both hosts go through that handler (`AClickOnTheChipDoesNotAlso…`).
 - **A post is a command field and a text, in one model** (`ComposerModel.Verb`, `HasCommandField`, `HeadingVerb`;
   `ComposeMessage.Build(command, body, escaping)`/`Join`/`CleanCommand`, Core; Tui `ComposerCommandRow`, a one-row
@@ -2416,7 +2387,7 @@ python3 tools/ansi_frame_to_image.py frame.ansi frame.html   # or .svg
 
 ## SharpConsoleUI — the traps that cost the most time
 
-Package `SharpConsoleUI`, repo `nickprotop/ConsoleEx`, pinned at **2.11.1**. **Always the package** —
+Package `SharpConsoleUI`, repo `nickprotop/ConsoleEx`, pinned at **2.12.0**. **Always the package** —
 there is no source-reference path and no switch. A sibling clone at `../SharpConsoleUI` used to be
 detected and preferred *by default*, which meant merely having it on disk changed what this repo
 compiled against, silently and differently from CI; that is gone. Clone it and read it, and never wire
@@ -3048,8 +3019,7 @@ markup (`[bold #rrggbb on #rrggbb]…[/]`, `[[`/`]]` escaping, `[link=url]…[/]
     `⌃Tab` is `09`, byte-identical to a bare Tab (already in `MacroKeys.ControlBytes`); `⌃⇧Tab` is
     `CSI Z`, byte-identical to plain `⇧Tab`; and **`⌥Tab` is `ESC` + `09`**, which is `ESC` + a *control*
     byte and so arrives as **two** key events rather than an Alt chord (`AnsiInputParser.ProcessEscape`).
-    A `TryAltEnter`-style reassembly could pair them, but Tab is already spent as
-    `TerminalFocusWatcher`'s disguised focus-in — and `send-key` writes into the pty, so it says nothing
+    A `TryAltEnter`-style reassembly could pair them — but `send-key` writes into the pty, so it says nothing
     about the *compositor*, which takes `⌥Tab` unconditionally on Windows, GNOME and KDE. `⌃PgUp`/`⌃PgDn`
     is the one familiar pair that does arrive (`CSI 5;5~` / `CSI 6;5~`, decoded by `DispatchTilde`, and
     free because `TryScrollKey` matches PageUp/PageDown only at `ctrl: false`) — kept in reserve rather
@@ -3240,9 +3210,8 @@ markup (`[bold #rrggbb on #rrggbb]…[/]`, `[[`/`]]` escaping, `[link=url]…[/]
   every chip in a background pane was byte-identical to the pane's surface and the `▌` was no help
   because `TabTitles` only emits it on the focused pane. `TabSelectionTests`, and the `tabs` view is the
   frame — no other view has two tabs in an unfocused pane, which is why nothing caught it.
-  **Not fixed here**: the `│` between chips and the `─` filling the rest of the strip are hardcoded
-  `Color.Grey` in `TabControl.Rendering.cs`, unthemeable in all three header styles. That is an upstream
-  change.
+  The `│` between chips and the `─` filling the rest of the strip are the theme's rule
+  (`TabControl.SeparatorColor`, 2.12; they were a fixed grey before).
 - **An idle chip wears its *own* character's colour, and that has to be said in the title** (`TabChip`,
   `SharpMUTermApp.ChipFor`). `TabControl`'s four chip properties belong to the **control**, so every
   unselected chip in a strip is one colour — and a pane can host several characters' windows as tabs while
@@ -3559,19 +3528,11 @@ markup (`[bold #rrggbb on #rrggbb]…[/]`, `[[`/`]]` escaping, `[link=url]…[/]
   no-op and every other meaning of Escape is handled earlier in `HandleWindowKey`; and it is reliable
   because both halves land in *one* read, one parse and one dispatch batch (a terminal writes `ESC CR`
   in a single write), so the observed gap is microseconds, not milliseconds. ⌃L was a second
-  spelling and is **gone** at the maintainer's request: the bar declines it, so it is free for a macro. **Getting `Ctrl+⏎`/`Shift+⏎` properly needs the Kitty keyboard protocol, and that cannot
-  be done consumer-side** — see below.
-- **The input stack cannot be extended from here.** Enabling the Kitty keyboard protocol is trivial
-  (`IConsoleDriver.WriteClipboardOsc52` is a de-facto public raw-escape emitter, and `Start`/`Stop`
-  already pair `CSI ?2004h`/`l` for bracketed paste). *Decoding* it is the wall: `AnsiInputParser`,
-  `UnixStdinReader`, `InputEvent` and `TerminalRawMode` are all `internal`; `NetConsoleDriver` has
-  **zero** virtual members, a private `WriteOutput`, field-like events a subclass cannot raise, and it
-  constructs its parser and reader as *locals* inside `Start()`. So enabling reporting without a
-  matching decoder makes the affected keys **vanish silently** (`DispatchCsi`'s `default:` emits
-  `UnknownSequenceEvent`, which `UnixStdinReader` drops). Owning input means a from-scratch
-  `IConsoleDriver` (~900–1400 lines re-authoring internal termios + parser logic). The cheap unblock is
-  upstream: make `AnsiInputParser`/`InputEvent` public and add an `UnknownSequenceHandler` hook, or add
-  an input-reader factory to `NetConsoleDriverOptions`. ~15 lines there; do not try it from here.
+  spelling and is **gone** at the maintainer's request: the bar declines it, so it is free for a macro. **Getting `Ctrl+⏎`/`Shift+⏎` properly needs the Kitty keyboard protocol** — see below.
+- **The Kitty keyboard protocol is the driver's now, and deliberately off.** 2.12 added
+  `NetConsoleDriverOptions.KittyKeyboard` (it writes `CSI >1u` and decodes CSI u) and `IConsoleDriver.UnrecognizedInput`
+  for any sequence it cannot decode. It is not switched on: every key table here, F4's verdicts and the measured
+  bytes above were written against the legacy encoding, so turning it on is its own change, measured at a raw reader.
 - **A global shortcut runs before any window**, so a chord in `MacroKeys.AppShortcuts` can never reach
   a control's own key table. That is why the command line has no ⌃W (`CloseActiveWindow` claims it).
 
@@ -3880,8 +3841,8 @@ markup (`[bold #rrggbb on #rrggbb]…[/]`, `[[`/`]]` escaping, `[link=url]…[/]
 - **The title says who is in front** (`WindowTitle`, Client; `SharpMUTermApp.Title.cs`; `ClientHost.Title`).
   `Character@World — SharpMUTerm`, worked out from the header's own `HeaderModel` whenever the header is built, so the
   two cannot disagree (a command-line world that is not in the configuration names no world in either). Nothing is
-  written before `Run` (`StartTitle`). The terminal (`TerminalTitle`) pushes the title stack (`CSI 22;2t`), writes
-  OSC 2 through the `?1004` raw write, and pops it after the loop; the window sets `Window.Title`. Control
+  written before `Run` (`StartTitle`). The terminal (`TerminalTitle`) hands it to the driver's `SetTitle` (2.12), which
+  pushes the title stack, writes OSC 2 and pops it on exit; the window sets `Window.Title`. Control
   characters are stripped twice (names, then the sequence). Not a surface in `SurfaceCatalog`: nothing draws it in
   cells and it hands nothing back.
 - **Attention while the player is elsewhere is a host member** (`ClientHost.Attention` → `IAttention`, `Hosting/`;
