@@ -9,6 +9,10 @@ and a release's notes are its section. The procedure is in [`docs/RELEASING.md`]
 
 ### Changed
 
+- Moved to SharpConsoleUI 2.12.0, which now does several things this client used to work around. In a terminal,
+  the bar marking where you were when you switched away now sits where you actually left, not where you last typed,
+  and the Tab key is never mistaken for the terminal getting focus back. Misspellings in the composer are
+  underlined rather than recoloured, and the lines between tabs follow the theme instead of a fixed grey.
 - Long lines of output wrap at spaces, so a word stays with the punctuation around it: `time."` moves to the next
   row together instead of leaving the closing quote alone there. A run with no space, such as a long URL, still
   breaks where it must.

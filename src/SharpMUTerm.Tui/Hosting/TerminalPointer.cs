@@ -49,8 +49,8 @@ internal sealed class TerminalPointer(IConsoleDriver driver) : IPointerPresenter
 
         _shape = target.Shape;
 
-        // The framework's one public raw write that is serialised against frame painting; see TerminalFocusWatcher.
-        driver.WriteClipboardOsc52($"\u001b]22;{NameOf(target.Shape)}\u001b\\");
+        // OSC 22, written by the driver under its output lock and reset by it on exit.
+        driver.SetPointerShape(NameOf(target.Shape));
     }
 
     public void ShowMenu(System.Drawing.Point cell, IReadOnlyList<PointerMenuItem> items)

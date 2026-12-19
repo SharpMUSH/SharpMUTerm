@@ -56,7 +56,7 @@ internal sealed record ClientHost
     /// </summary>
     public required Action<string>? OpenFolder { get; init; }
 
-    /// <summary>Whether to ask for terminal focus reports (<see cref="TerminalFocusWatcher"/>).</summary>
+    /// <summary>Whether the driver reports terminal focus, so <see cref="TerminalFocusWatcher"/> listens for it.</summary>
     public required bool FocusReporting { get; init; }
 
     /// <summary>
@@ -209,8 +209,7 @@ internal sealed record ClientHost
 
     /// <summary>
     /// Whether the terminal driver's input path can decode a focus report. Not on Windows: the Windows branch of
-    /// <c>NetConsoleDriver</c> is a <c>Console.ReadKey</c> loop with its own reassembly, and an <c>ESC [ I</c>
-    /// arriving there would become something else entirely.
+    /// <c>NetConsoleDriver</c> is a <c>Console.ReadKey</c> loop that does not read one.
     /// </summary>
     public static bool PlatformDecodesFocusReports => !OperatingSystem.IsWindows();
 
@@ -221,7 +220,13 @@ internal sealed record ClientHost
     /// <summary>The terminal client as it always was: the framework's own driver, the system clipboard, focus decided by the platform.</summary>
     public static ClientHost Terminal(TerminalCapabilities capabilities)
     {
-        var driver = new NetConsoleDriver(RenderMode.Buffer);
+        // The driver asks the terminal for focus reports and decodes them (SharpConsoleUI 2.12); off on Windows,
+        // whose console input path cannot read one.
+        var driver = new NetConsoleDriver(new NetConsoleDriverOptions
+        {
+            RenderMode = RenderMode.Buffer,
+            ReportFocus = PlatformDecodesFocusReports,
+        });
         return Terminal(capabilities, driver);
     }
 

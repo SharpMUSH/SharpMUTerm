@@ -531,7 +531,7 @@ internal sealed partial class SharpMUTermApp
 
             if (FrameworkHitTests.LinkAt(control, point.X - box.X, point.Y - box.Y) is { } hit)
             {
-                var span = new PaneRect(box.X + hit.PaintX + hit.Span.StartCol, point.Y, hit.Span.EndCol - hit.Span.StartCol, 1);
+                var span = new PaneRect(box.X + hit.Start, point.Y, hit.Span.EndCol - hit.Span.StartCol, 1);
                 return new PointerTarget(
                     PointerKind.Link, span, PointerShape.Hand, LinkTooltip(windowId, hit.Span.Url),
                     $"link:{windowId}:{hit.Span.LinkIndex}:{hit.Span.Url}");

@@ -287,46 +287,64 @@ public class AwayDividerTests
     }
 
     /// <summary>
-    /// The whole feature, end to end, through the Tab the terminal's focus report actually arrives as —
-    /// the real global-shortcut registration, not <c>SimulateReturnFromAway</c>. This is the only test
-    /// that crosses the seam between recognising a return and drawing one.
+    /// The whole feature, end to end, through the driver's own focus reports — not <c>SimulateReturnFromAway</c>.
+    /// This is the only test that crosses the seam between recognising a return and drawing one.
     /// </summary>
     [Test]
-    public async Task ATabAfterAQuietGapDrawsTheBar()
+    public async Task ATerminalReportingFocusBackAfterAnAbsenceDrawsTheBar()
     {
-        var (app, session, time) = Bound(focusReporting: true);
+        var config = Quiet();
+        Console.SetIn(TextReader.Null);
+        var time = new ManualTimeProvider();
+        var driver = new HeadlessConsoleDriver(Width, Height);
+        var app = new SharpMUTermApp(config, Headless, driver, time, focusReporting: true);
+        var session = app.BindWorldWithoutConnecting(config.Worlds[0]);
         app.SimulateKey(Key(ConsoleKey.LeftArrow));
-        session.PrintSystem("*** while you were away");
 
+        driver.SimulateFocusChange(false);
+        session.PrintSystem("*** while you were away");
         time.Advance(TimeSpan.FromMinutes(12));
-        app.SimulateKey(Key(ConsoleKey.Tab, '\t'));
+        driver.SimulateFocusChange(true);
 
         await Assert.That(app.AwayBarIndex(Main)).IsNotNull();
     }
 
     /// <summary>
-    /// And the other half, which is the one that has to hold every single day: a Tab pressed by a reader
-    /// who is sitting right there is a Tab. It must not be consumed, and it must not mark anything.
-    /// <para>
-    /// This also pins the harness itself. <c>SimulateKey</c> used to run a global shortcut and discard
-    /// its result, swallowing the key either way — invisible while every claim returned true, and wrong
-    /// the moment one declined.
-    /// </para>
+    /// The lines that land between the reader's last key and their leaving were on screen while they were still
+    /// looking: the bar goes where they left, not where they last typed.
     /// </summary>
-    /// <remarks>
-    /// Both raise the second command line first, so the Tab has something to <em>do</em>: the no-bar
-    /// assertion alone holds just as well for a Tab that was swallowed and drew nothing, which is the
-    /// failure these exist to exclude. With a sibling bar up, an arriving Tab cycles the armed one.
-    /// </remarks>
     [Test]
-    public async Task ATabFromAReaderWhoIsSittingThereIsATab()
+    public async Task TheBarMarksWhereTheReaderLeftNotWhereTheyLastTyped()
     {
-        var (app, session, _) = Bound(focusReporting: true);
+        var config = Quiet();
+        Console.SetIn(TextReader.Null);
+        var time = new ManualTimeProvider();
+        var driver = new HeadlessConsoleDriver(Width, Height);
+        var app = new SharpMUTermApp(config, Headless, driver, time, focusReporting: true);
+        var session = app.BindWorldWithoutConnecting(config.Worlds[0]);
+        app.SimulateKey(Key(ConsoleKey.LeftArrow));
+        session.PrintSystem("*** read before leaving");
+        var left = app.PaneLines(Main).Count;
+
+        driver.SimulateFocusChange(false);
+        session.PrintSystem("*** while you were away");
+        time.Advance(TimeSpan.FromMinutes(12));
+        driver.SimulateFocusChange(true);
+
+        await Assert.That(app.AwayBarIndex(Main)).IsEqualTo(left);
+    }
+
+    /// <summary>A Tab is a Tab: nothing in the client claims it for focus any more, whatever the gap before it.</summary>
+    [Test]
+    public async Task ATabAfterAQuietGapIsATab()
+    {
+        var (app, session, time) = Bound(focusReporting: true);
         ToggleSecondBar(app);
         app.SimulateKey(Key(ConsoleKey.LeftArrow));
         session.PrintSystem("*** a line");
 
         await Assert.That(app.SecondBarArmed).IsTrue().Because("raising the second bar arms it");
+        time.Advance(TimeSpan.FromMinutes(12));
         app.SimulateKey(Key(ConsoleKey.Tab, '\t'));
 
         await Assert.That(app.SecondBarArmed).IsFalse().Because("a real Tab reaches the bar's sibling cycle");

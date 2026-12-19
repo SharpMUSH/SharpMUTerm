@@ -91,8 +91,8 @@ public class TabOverflowTests
 
     /// <summary>
     /// The chip is painted over the strip's last cells, which can be the tail of a tab the framework drew. A press on it
-    /// opens the list and nothing else: the frame the framework is left (it reads the same list after this client) carries
-    /// no button, so no tab under the chip is selected or closed.
+    /// opens the list and nothing else: the frame the framework is left (struck in its preview event, before any window)
+    /// carries no button, so no tab under the chip is selected or closed.
     /// </summary>
     [Test]
     public async Task AClickOnTheChipDoesNotAlsoSelectTheTabUnderIt()
