@@ -225,6 +225,18 @@ public sealed class Workspace
     /// </summary>
     public WorkspaceWindow RouteSpawn(string target, string? sessionKey = null)
     {
+        var window = PlaceSpawn(target, sessionKey);
+        NoteActivity(window.Id);
+        return window;
+    }
+
+    /// <summary>
+    /// <paramref name="sessionKey"/>'s spawn window named <paramref name="target"/>, created and placed if it is not,
+    /// with no line counted: a window the server opened before writing to it (a <c>mudstd.frame</c>). Unlike
+    /// <see cref="RouteLine"/> it never answers with another window that happens to carry the same title.
+    /// </summary>
+    public WorkspaceWindow PlaceSpawn(string target, string? sessionKey = null)
+    {
         ArgumentException.ThrowIfNullOrEmpty(target);
         var id = SpawnWindowId(sessionKey, target);
         var window = _windows.TryGetValue(id, out var existing)
@@ -239,7 +251,6 @@ public sealed class Workspace
             Layout.AddWindow(id, activate: false); // spawns open in the background and accrue unread
         }
 
-        NoteActivity(id);
         return window;
     }
 

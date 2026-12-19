@@ -720,6 +720,9 @@ public sealed class TelnetSession : ITelnetSession
             var gmcp = new GmcpClientSession((package, data) => interpreter.SendGMCPCommand(package, data));
             await gmcp.HelloAsync(GmcpHandshake.ClientName, GmcpHandshake.ClientVersion).ConfigureAwait(false);
             await gmcp.SetSupportsAsync(GmcpHandshake.Modules(_options.GmcpModules)).ConfigureAwait(false);
+
+            // mudstd.frame asks the client to say its frames unasked, after connecting; a query is answered too.
+            await gmcp.SendAsync(GmcpFrames.Support).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is IOException or InvalidOperationException or ObjectDisposedException)
         {

@@ -7,6 +7,12 @@ and a release's notes are its section. The procedure is in [`docs/RELEASING.md`]
 
 ## [Unreleased]
 
+### Added
+
+- A game that opens text frames over GMCP (the mudstandards.org `mudstd.frame` proposal) gets them as tabs of the
+  character's own, the way a capture rule's windows are. The game writes and clears them, closing one tells the game,
+  and the game is told each frame's size in rows and columns. Web page and picture frames are declined.
+
 ### Changed
 
 - Moved to SharpConsoleUI 2.12.0, which now does several things this client used to work around. In a terminal,
