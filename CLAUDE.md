@@ -48,9 +48,10 @@ fallbacks) for inline images/maps.
     so a client with no clipboard refuses rather than deleting. ⌃A used to be readline's start of buffer. `IInteractiveControl`, `IMouseAwareControl`, `ILogicalCursorProvider`
     and `ISelectableControl` are **re-implemented** on the subclass so the framework's calls arrive at the
     filtered members, not the editor's.
-  - **The wrapped row count is read by reflection** (`GetWrappedLines(int)`), because the public measure
-    wraps at the width of the *last* paint and so runs a frame behind every resize. It falls back to the
-    public one if the method is renamed.
+  - **The wrapped row count is public; the last row's text is read by reflection.** The count is
+    `GetWrappedLineCount(fieldWidth)` (2.12), which wraps at the width asked for. Whether the last row is full
+    (and so needs the row below) needs that row's text, which nothing public gives, so `GetWrappedLines(int)` is
+    read by reflection; if it is renamed the count still stands and only that extra row is lost.
   - **A full last row gets a row under it**, and the caret is moved onto it. The editor draws a caret at
     the end of a full row one cell past the text, which on a bar as wide as the terminal is off screen.
     `ACaretAfterAFullRowIsOnTheRowBelowIt` reads that off the frame.
