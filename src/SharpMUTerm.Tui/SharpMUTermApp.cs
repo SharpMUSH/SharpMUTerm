@@ -3631,6 +3631,7 @@ internal sealed partial class SharpMUTermApp : IAsyncDisposable
             NoteSuggestionSignal(session, package);
         });
         session.SpawnLine += (_, e) => OnUi(() => OnSpawnLine(session, e.Target, e.Line));
+        session.FrameRequested += (_, e) => OnUi(() => OnFrameRequest(session, e));
         session.AttentionRequested += (_, e) => OnUi(() => OnAttentionRequested(session, e));
         session.MooEditReceived += (_, edit) => OnUi(() => ReceiveMooEdit(session, edit));
         session.EditGrabbed += (_, text) => OnUi(() => ReceiveGrab(session, windowId, text));
@@ -5558,8 +5559,15 @@ internal sealed partial class SharpMUTermApp : IAsyncDisposable
         // "was there already somewhere for this line to go", which is what decides between adding a tab
         // and merely refreshing the badges.
         var existed = _workspace.FindRouteTarget(target, session.SessionKey) is not null;
-        var window = _workspace.RouteLine(target, session.SessionKey);
+        DeliverSpawnLine(session, _workspace.RouteLine(target, session.SessionKey), line, existed);
+    }
 
+    /// <summary>
+    /// A line already routed to <paramref name="window"/>: buffered, logged for restore and scenes, announced, and a
+    /// tab added when <paramref name="existed"/> is false. Shared by capture rules and <c>mudstd.frame</c> writes.
+    /// </summary>
+    private void DeliverSpawnLine(WorldSession session, WorkspaceWindow window, StyledLine line, bool existed)
+    {
         // Its owner's own name, which for a session with no character is its world's. It used to fall back on
         // the *main window's* title, which is a different session's name as soon as more than one is open.
         if (window.Kind == WindowKind.Spawn &&
@@ -14310,6 +14318,7 @@ internal sealed partial class SharpMUTermApp : IAsyncDisposable
         _reservedPictures.Remove(id);
         _freezePoints.Remove(id);
         _workspace.CloseWindow(id);
+        NoteFrameWindowClosed(id);
         if (_workspace.Windows.Count == 0)
         {
             // The last window went (a deleted character's main window): the shell gets its resting main
@@ -14795,6 +14804,7 @@ internal sealed partial class SharpMUTermApp : IAsyncDisposable
             SuggestJoinWraps(session, Math.Min(rect.Width, ReportedWidth(session, rect.Width)));
         }
 
+        ReportFrameSizes(rects);
         ArmSizeFlush(now);
     }
 

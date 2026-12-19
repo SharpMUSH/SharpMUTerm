@@ -3961,6 +3961,15 @@ markup (`[bold #rrggbb on #rrggbb]…[/]`, `[[`/`]]` escaping, `[link=url]…[/]
     constant, `DemoScriptError`, in the console and the `script-edit` header.
   - **The cell console is sized to what it holds when it opens** (`ScriptConsoleSurface.RowsFor`, at least `MinBodyRows`
     of log), so its log is not drawn under blank padding; then the size is fixed and the log scrolls, newest above the prompt.
+- **GMCP `mudstd.frame` terminal frames are spawn windows** (`GmcpFrames`, Core; `WorldSession.FrameRequested`;
+  `SharpMUTermApp.Frames.cs`). The client sends `mudstd.frame.support` (`tab` + `terminal` only, the honest claim: every
+  frame is placed as a tab whatever it asks for) after `Core.Supports.Set` and again on `mudstd.frame.query`. A web view
+  or image frame, or one past 32, is answered `closed`/`system`. A frame's window is its label (else id) through
+  `ChannelCapture.WindowName`, de-duplicated with ` (n)`, opened with `Workspace.PlaceSpawn` (never `RouteLine`'s match by
+  title, so a frame cannot write into another window of that name). Its text skips the triggers, like `<DEST>`. `clear`
+  drops the buffer and every mark indexing it. Size is the pane's output rectangle, sent from `ReportPaneSizes` as
+  `opened` then `resized`, only on change; closing the tab says `user`. Spelled `GmcpFrames.QueryPackage` until the TNC
+  pin has `GmcpPackages.MudstdFrameQuery` (TNC PR 219).
 - **GMCP channels go to a window per channel through `SpawnLine`** (`ChannelCapture`, Core;
   `WorldDefinition.CaptureChannels`, F5 ▸ `channels`: off/copy/move, off by default). `Comm.Channel.Text`'s `channel`
   names the window (letters, digits, space, `-`, `_`, 24 at most); its `text` is parsed through `AnsiParser`. `move`

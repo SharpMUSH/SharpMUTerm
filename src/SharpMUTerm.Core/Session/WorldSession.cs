@@ -8,6 +8,7 @@ using SharpMUTerm.Core.Protocols;
 using SharpMUTerm.Core.Telnet;
 using SharpMUTerm.Core.Text;
 using SharpMUTerm.Core.Transport;
+using TelnetNegotiationCore.Gmcp;
 
 namespace SharpMUTerm.Core.Session;
 
@@ -633,6 +634,7 @@ public sealed class WorldSession : IAsyncDisposable
         GameData.Clear();
         Occupants.Clear();
         _channels.Clear();
+        Frames.Clear();
         lock (_metersGate)
         {
             _mxpMeters = [];
@@ -655,6 +657,7 @@ public sealed class WorldSession : IAsyncDisposable
             }
             GmcpReceived?.Invoke(this, e);
             CaptureChannel(e.Package, e.Json);
+            HandleFrame(e.Package, e.Json);
             if (e.Package.StartsWith("Client.Media", StringComparison.Ordinal)
                 && Media.MediaCommand.FromGmcp(e.Package, e.Json) is { } media)
             {
@@ -917,6 +920,91 @@ public sealed class WorldSession : IAsyncDisposable
         var matcher = NameHighlights.Compile(names);
         _nameMatcher = (names, names?.Count ?? 0, matcher);
         return matcher;
+    }
+
+    /// <summary>The frames the server opened over GMCP <c>mudstd.frame</c>, for this connection.</summary>
+    public GmcpFrames Frames { get; } = new();
+
+    /// <summary>
+    /// A <c>mudstd.frame</c> request for the shell: open a frame's window, write to it (clearing it first when asked),
+    /// or close it. Raised on the read loop, in arrival order. A frame's lines never go through
+    /// <see cref="SpawnLine"/>: a frame has a window of its own, never another one that shares its title.
+    /// </summary>
+    public event EventHandler<FrameRequest>? FrameRequested;
+
+    /// <summary>
+    /// GMCP <c>mudstd.frame</c>: answers a query, refuses what this client does not show, and hands the shell each
+    /// open, write (its lines styled the way <see cref="CaptureChannel"/> styles a channel's) and close.
+    /// </summary>
+    internal void HandleFrame(string package, string json)
+    {
+        if (Frames.Read(package, json) is not { } request)
+        {
+            return;
+        }
+
+        switch (request.Kind)
+        {
+            case FrameRequestKind.Query:
+                SendFrameMessage(GmcpFrames.Support);
+                return;
+            case FrameRequestKind.Refuse:
+                SendFrameMessage(new FrameClosed(request.Id, "system"));
+                return;
+            case FrameRequestKind.Close:
+                FrameRequested?.Invoke(this, request);
+                SendFrameMessage(new FrameClosed(request.Id, "system"));
+                return;
+            case FrameRequestKind.Open:
+                FrameRequested?.Invoke(this, request);
+                return;
+            case FrameRequestKind.Write:
+                var shown = new List<StyledLine>(request.Lines.Count);
+                foreach (var line in request.Lines)
+                {
+                    var styled = ApplyLinks(ApplyEmoji(NameHighlights.Apply(line, NameMatcher())));
+                    Completions.ObserveLine(styled.Text);
+                    shown.Add(styled);
+                }
+
+                FrameRequested?.Invoke(this, request with { Lines = shown });
+                return;
+        }
+    }
+
+    /// <summary>
+    /// The shell's measure of a frame's window, in cells: sends <c>mudstd.frame.opened</c> the first time and
+    /// <c>mudstd.frame.resized</c> when it changes.
+    /// </summary>
+    public void ReportFrameSize(string id, int columns, int rows)
+    {
+        if (Frames.Sized(id, columns, rows) is { } sized)
+        {
+            SendFrameMessage(sized);
+        }
+    }
+
+    /// <summary>The player closed a frame's window: tells the server, with reason <c>user</c>.</summary>
+    public void ReportFrameClosedByUser(string id)
+    {
+        if (Frames.ClosedByUser(id) is { } closed)
+        {
+            SendFrameMessage(closed);
+        }
+    }
+
+    private void SendFrameMessage(IGmcpMessage message) => _ = SendFrameMessageAsync(message);
+
+    private async Task SendFrameMessageAsync(IGmcpMessage message)
+    {
+        try
+        {
+            await SendGmcpAsync(message.Package, message.ToJson()).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or ObjectDisposedException)
+        {
+            Logger.LogDebug(ex, "{Package} was not sent.", message.Package);
+        }
     }
 
     /// <summary>
