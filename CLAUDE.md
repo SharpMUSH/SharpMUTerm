@@ -3968,8 +3968,7 @@ markup (`[bold #rrggbb on #rrggbb]…[/]`, `[[`/`]]` escaping, `[link=url]…[/]
   `ChannelCapture.WindowName`, de-duplicated with ` (n)`, opened with `Workspace.PlaceSpawn` (never `RouteLine`'s match by
   title, so a frame cannot write into another window of that name). Its text skips the triggers, like `<DEST>`. `clear`
   drops the buffer and every mark indexing it. Size is the pane's output rectangle, sent from `ReportPaneSizes` as
-  `opened` then `resized`, only on change; closing the tab says `user`. Spelled `GmcpFrames.QueryPackage` until the TNC
-  pin has `GmcpPackages.MudstdFrameQuery` (TNC PR 219).
+  `opened` then `resized`, only on change; closing the tab says `user`.
 - **GMCP channels go to a window per channel through `SpawnLine`** (`ChannelCapture`, Core;
   `WorldDefinition.CaptureChannels`, F5 ▸ `channels`: off/copy/move, off by default). `Comm.Channel.Text`'s `channel`
   names the window (letters, digits, space, `-`, `_`, 24 at most); its `text` is parsed through `AnsiParser`. `move`

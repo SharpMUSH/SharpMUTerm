@@ -55,11 +55,6 @@ public sealed class GmcpFrames
     /// <summary>What this client says it supports in <c>mudstd.frame.support</c>.</summary>
     public static FrameSupport Support { get; } = new([FrameTypes.Tab], [FrameContents.Terminal]);
 
-    /// <summary>
-    /// <c>mudstd.frame.query</c>. Spelled here until the TelnetNegotiationCore pinned has <c>GmcpPackages.MudstdFrameQuery</c>.
-    /// </summary>
-    public const string QueryPackage = "mudstd.frame.query";
-
     /// <summary>The most frames one connection may hold open.</summary>
     public const int MaxFrames = 32;
 
@@ -110,7 +105,7 @@ public sealed class GmcpFrames
             return null;
         }
 
-        if (Is(package, QueryPackage))
+        if (Is(package, GmcpPackages.MudstdFrameQuery))
         {
             return new FrameRequest(FrameRequestKind.Query, string.Empty, string.Empty, []);
         }

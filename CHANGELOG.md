@@ -22,6 +22,7 @@ and a release's notes are its section. The procedure is in [`docs/RELEASING.md`]
 - Long lines of output wrap at spaces, so a word stays with the punctuation around it: `time."` moves to the next
   row together instead of leaving the closing quote alone there. A run with no space, such as a long URL, still
   breaks where it must.
+- Moved to TelnetNegotiationCore 4.16.0.
 
 ## [0.3.11] - 2026-12-07
 

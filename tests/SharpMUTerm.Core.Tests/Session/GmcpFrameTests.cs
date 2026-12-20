@@ -23,7 +23,7 @@ public class GmcpFrameTests
         var (session, telnet, _) = Create();
         await session.ConnectAsync();
 
-        telnet.EmitGmcp(GmcpFrames.QueryPackage, string.Empty);
+        telnet.EmitGmcp(GmcpPackages.MudstdFrameQuery, string.Empty);
 
         var sent = telnet.SentGmcp.Single(m => m.Package == GmcpPackages.MudstdFrameSupport);
         await Assert.That(FrameSupport.TryParse(sent.Json, out var support)).IsTrue();
