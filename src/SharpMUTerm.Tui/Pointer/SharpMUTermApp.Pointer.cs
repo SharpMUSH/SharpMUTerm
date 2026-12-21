@@ -311,12 +311,13 @@ internal sealed partial class SharpMUTermApp
 
         if (flags.Contains(MouseFlags.Button3Pressed))
         {
-            // A host that draws no menus still gets a server's <SEND> menu, as the client's own chooser.
+            // A host that draws no menus still gets a link's menu (a server's <SEND> menu, or what a
+            // one-command link can do), as the client's own chooser.
             if (_pointer is not { DrawsMenus: true }
                 && TargetAt(point) is { Kind: PointerKind.Link } link
-                && LinkOf(link) is { Payload.Choices: not null } menu)
+                && LinkOf(link) is { } menu)
             {
-                ShowSendMenu(menu.WindowId, menu.Payload);
+                ShowSendMenu(menu.WindowId, menu.Url);
                 return;
             }
 
@@ -655,7 +656,7 @@ internal sealed partial class SharpMUTermApp
 
                 if (target.Kind == PointerKind.Link)
                 {
-                    AddLinkItems(items, target);
+                    AddLinkItems(items, LinkOf(target)!.Value.WindowId, LinkOf(target)!.Value.Url);
                     items.Add(PointerMenuItem.Separator);
                 }
 
@@ -708,10 +709,12 @@ internal sealed partial class SharpMUTermApp
         return parts.Length == 4 && parts[0] == "link" ? (parts[1], parts[3], LinkPayload.Parse(parts[3])) : null;
     }
 
-    private void AddLinkItems(List<PointerMenuItem> items, PointerTarget target)
+    /// <summary>
+    /// What a link offers on a right click: each command of a server's menu by its label, else the click's own action
+    /// and a copy of its command or address. One list for the window's menu and the terminal's chooser.
+    /// </summary>
+    private void AddLinkItems(List<PointerMenuItem> items, string windowId, string payload)
     {
-        var parts = target.Key.Split(':', 4);
-        var (windowId, payload) = (parts[1], parts[3]);
         var parsed = LinkPayload.Parse(payload);
         if (parsed.Choices is { } choices)
         {

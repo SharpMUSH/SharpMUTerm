@@ -32,7 +32,10 @@ namespace SharpMUTerm.Core.Text;
 ///     string  target
 ///     byte    hasHint
 ///     string  hint         (present only when hasHint != 0)
-///     byte    promptOnly
+///     byte    bits         bit 0: promptOnly; bit 1: a menu follows
+///     present only when bit 1 is set:
+///       7bit    choiceCount  (2 to MarkupLineParser.MaxSendChoices)
+///       choiceCount times: string label, string command
 ///
 /// colour := byte kind (TerminalColorKind) then, per kind:
 ///           Default -> nothing; Indexed -> byte index; Rgb -> byte r, g, b
@@ -51,6 +54,16 @@ public static class StyledLineCodec
     /// correct — that data genuinely predates the concept, not a value being reinterpreted.
     /// </summary>
     private const byte FlagIsPrompt = 1 << 1;
+
+    /// <summary>The interaction's last byte, bit 0: <see cref="SpanInteraction.PromptOnly"/>.</summary>
+    private const byte InteractionPromptOnly = 1 << 0;
+
+    /// <summary>
+    /// The interaction's last byte, bit 1: a <c>&lt;SEND&gt;</c> menu follows (<see cref="SpanInteraction.Choices"/>), so a
+    /// restored line keeps its right-click menu. Clear in every record written before menus were kept, which reads as a
+    /// link with one command, as it was.
+    /// </summary>
+    private const byte InteractionHasChoices = 1 << 1;
 
     /// <summary>
     /// The encoding used for every string field. Replacement (not exception) fallback, so an
@@ -96,7 +109,18 @@ public static class StyledLineCodec
                 writer.Write(interaction.Hint);
             }
 
-            writer.Write((byte)(interaction.PromptOnly ? 1 : 0));
+            var choices = interaction.Choices is { Count: > 1 } menu ? menu : null;
+            writer.Write((byte)((interaction.PromptOnly ? InteractionPromptOnly : 0) | (choices is null ? 0 : InteractionHasChoices)));
+            if (choices is not null)
+            {
+                var count = Math.Min(choices.Count, MarkupLineParser.MaxSendChoices);
+                writer.Write7BitEncodedInt(count);
+                for (var c = 0; c < count; c++)
+                {
+                    writer.Write(choices[c].Label);
+                    writer.Write(choices[c].Command);
+                }
+            }
         }
     }
 
@@ -139,8 +163,24 @@ public static class StyledLineCodec
                 var kind = (InteractionKind)reader.ReadByte();
                 var target = reader.ReadString();
                 var hint = reader.ReadByte() != 0 ? reader.ReadString() : null;
-                var promptOnly = reader.ReadByte() != 0;
-                interaction = new SpanInteraction(kind, target, hint, promptOnly);
+                var bits = reader.ReadByte();
+                interaction = new SpanInteraction(kind, target, hint, (bits & InteractionPromptOnly) != 0);
+                if ((bits & InteractionHasChoices) != 0)
+                {
+                    var count = reader.Read7BitEncodedInt();
+                    if (count is < 2 or > MarkupLineParser.MaxSendChoices)
+                    {
+                        throw new InvalidDataException($"A menu of {count} commands in a scrollback record.");
+                    }
+
+                    var choices = new SendChoice[count];
+                    for (var c = 0; c < count; c++)
+                    {
+                        choices[c] = new SendChoice(reader.ReadString(), reader.ReadString());
+                    }
+
+                    interaction = interaction with { Choices = choices };
+                }
             }
 
             spans[i] = new StyledSpan(text, style, interaction);
