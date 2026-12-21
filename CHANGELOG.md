@@ -28,6 +28,7 @@ and a release's notes are its section. The procedure is in [`docs/RELEASING.md`]
 
 ### Fixed
 
+- A right-click on a server's link menu (such as SharpMUSH's @mail Read, Thread and Clear) now offers the menu in every character's window. Only the first character's window did before.
 - Output brought back after a restart keeps a command link's menu. It used to keep only the first command.
 
 ## [0.3.11] - 2026-12-07

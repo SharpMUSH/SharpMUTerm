@@ -184,7 +184,66 @@ public class SendMenuTests
         await Assert.That(wire.Lines).Contains("@mail/clear 412");
     }
 
-    private static SharpMUTermApp Market(Action<string>? clipboard, out RecordingTelnetSession wire, SharpMUTerm.Core.Configuration.ContentFormat format = SharpMUTerm.Core.Configuration.ContentFormat.Mxp, IPointerPresenter? pointer = null)
+    [Test]
+    [Arguments("none")]
+    [Arguments("desktop")]
+    public async Task AMenuOpensOnARightClickWhicheverChromeTheHostDraws(string chrome)
+    {
+        Console.SetIn(TextReader.Null);
+        await using var app = Market(null, out var wire, pointer: new MenuPresenter(), chrome: chrome == "desktop" ? HostChrome.Desktop : HostChrome.None);
+        wire.Receive(SharpMushMailRow);
+        app.RenderWholeFrame();
+
+        var rows = FrameGrid.Decode(app.RenderWholeFrame(), 120, 32);
+        var row = rows.Select((text, index) => (text, index)).FirstOrDefault(r => r.text.Contains("Meeting tonight"));
+        await Assert.That(row.text).IsNotNull().Because(string.Join("\n", rows));
+        var cell = new System.Drawing.Point(row.text!.IndexOf("Meeting tonight", StringComparison.Ordinal) + 2, row.index);
+
+        var labels = app.PointerMenu(cell).Select(i => i.Label).ToArray();
+        await Assert.That(labels).Contains("Thread");
+    }
+
+    [Test]
+    public async Task ASecondCharactersWindowStillOffersItsLinksMenu()
+    {
+        // The first character's window is "main"; every other one is "char:World.Name", a window id with a colon in it,
+        // which once split the link's payload off at the wrong place and left only the pane's own entries.
+        Console.SetIn(TextReader.Null);
+        var config = new SharpMUTerm.Core.Configuration.AppConfiguration();
+        config.Worlds.Add(new SharpMUTerm.Core.Configuration.WorldDefinition
+        {
+            Name = "Market",
+            Host = "market.example",
+            Port = 4000,
+            ContentFormat = SharpMUTerm.Core.Configuration.ContentFormat.Mxp,
+            Characters =
+            {
+                new SharpMUTerm.Core.Configuration.CharacterDefinition { Name = "Ann", Logging = new() },
+                new SharpMUTerm.Core.Configuration.CharacterDefinition { Name = "Bea", Logging = new() },
+            },
+        });
+        var host = ClientHost.ForHarness(Headless, new HeadlessConsoleDriver(120, 32), null, null, null) with { Pointer = new MenuPresenter() };
+        await using var app = new SharpMUTermApp(config, host);
+        var wires = new Queue<RecordingTelnetSession>([new RecordingTelnetSession(), new RecordingTelnetSession()]);
+        var bea = wires.Last();
+        app.TelnetFactory = _ => wires.Dequeue();
+        app.DispatchCommand(SharpMUTerm.Core.Commands.CommandIds.Character("Market.Ann"));
+        app.FindSession("Market.Ann")!.ConnectAsync().GetAwaiter().GetResult();
+        app.DispatchCommand(SharpMUTerm.Core.Commands.CommandIds.Character("Market.Bea"));
+        app.FindSession("Market.Bea")!.ConnectAsync().GetAwaiter().GetResult();
+        bea.Receive(SharpMushMailRow);
+        app.RenderWholeFrame();
+        var window = app.ActiveWindowId();
+        await Assert.That(window).Contains(":");
+
+        var cell = app.MenuLinkCell(window)!.Value;
+        var items = app.PointerMenu(cell);
+        await Assert.That(items.Select(i => i.Label)).Contains("Thread");
+        items.First(i => i.Label == "Thread").Run();
+        await Assert.That(bea.Lines).Contains("@mail/thread 400");
+    }
+
+    private static SharpMUTermApp Market(Action<string>? clipboard, out RecordingTelnetSession wire, SharpMUTerm.Core.Configuration.ContentFormat format = SharpMUTerm.Core.Configuration.ContentFormat.Mxp, IPointerPresenter? pointer = null, HostChrome? chrome = null)
     {
         var config = new SharpMUTerm.Core.Configuration.AppConfiguration();
         config.Worlds.Add(new SharpMUTerm.Core.Configuration.WorldDefinition
@@ -196,7 +255,17 @@ public class SendMenuTests
             Characters = { new SharpMUTerm.Core.Configuration.CharacterDefinition { Name = "Ann", Logging = new() } },
         });
         var host = ClientHost.ForHarness(Headless, new HeadlessConsoleDriver(120, 32), null, null, clipboard);
-        var app = new SharpMUTermApp(config, pointer is null ? host : host with { Pointer = pointer });
+        if (pointer is not null)
+        {
+            host = host with { Pointer = pointer };
+        }
+
+        if (chrome is { } drawn)
+        {
+            host = host with { Chrome = drawn };
+        }
+
+        var app = new SharpMUTermApp(config, host);
         var session = new RecordingTelnetSession();
         app.TelnetFactory = _ => session;
         app.DispatchCommand(SharpMUTerm.Core.Commands.CommandIds.Character("Market.Ann"));

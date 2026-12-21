@@ -535,7 +535,7 @@ internal sealed partial class SharpMUTermApp
                 var span = new PaneRect(box.X + hit.Start, point.Y, hit.Span.EndCol - hit.Span.StartCol, 1);
                 return new PointerTarget(
                     PointerKind.Link, span, PointerShape.Hand, LinkTooltip(windowId, hit.Span.Url),
-                    $"link:{windowId}:{hit.Span.LinkIndex}:{hit.Span.Url}");
+                    LinkKey(windowId, hit.Span.LinkIndex, hit.Span.Url));
             }
         }
 
@@ -706,8 +706,18 @@ internal sealed partial class SharpMUTermApp
     private static (string WindowId, string Url, LinkPayload Payload)? LinkOf(PointerTarget target)
     {
         var parts = target.Key.Split(':', 4);
-        return parts.Length == 4 && parts[0] == "link" ? (parts[1], parts[3], LinkPayload.Parse(parts[3])) : null;
+        return parts.Length == 4 && parts[0] == "link"
+            ? (Uri.UnescapeDataString(parts[1]), parts[3], LinkPayload.Parse(parts[3]))
+            : null;
     }
+
+    /// <summary>
+    /// A link target's key. The window id is escaped because ids hold colons (a second character's window is
+    /// <c>char:World.Name</c>, a capture <c>spawn:…</c>), and an unescaped one split the payload off at the wrong colon:
+    /// the menu lost the link's entries in every window but the first character's.
+    /// </summary>
+    private static string LinkKey(string windowId, int linkIndex, string url) =>
+        $"link:{Uri.EscapeDataString(windowId)}:{linkIndex}:{url}";
 
     /// <summary>
     /// What a link offers on a right click: each command of a server's menu by its label, else the click's own action
