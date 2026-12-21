@@ -146,7 +146,45 @@ public class SendMenuTests
         await Assert.That(wire.Lines).Contains("page Wren=");
     }
 
-    private static SharpMUTermApp Market(Action<string>? clipboard, out RecordingTelnetSession wire, SharpMUTerm.Core.Configuration.ContentFormat format = SharpMUTerm.Core.Configuration.ContentFormat.Mxp)
+    // What SharpMUSH's @mail/list writes for a subject (MailLinks.Menu through MarkupString 2.35.0's MXP emitter), byte
+    // for byte: a secure line, an unquoted HINT whose first entry is the tooltip, and Read/Thread/Clear.
+    private const string SharpMushMailRow =
+        "\u001b[1z  3 U  Grave  <SEND HREF=\"@mail 412|@mail/thread 400|@mail/clear 412\" HINT=Read|Read|Thread|Clear>Meeting tonight</SEND>";
+
+    [Test]
+    public async Task SharpMushsMailSubjectOpensItsMenuOnARightClickInATerminal()
+    {
+        Console.SetIn(TextReader.Null);
+        await using var app = Market(null, out var wire);
+        wire.Receive(SharpMushMailRow);
+        app.RenderNextFrame();
+        var window = app.ActiveWindowId();
+
+        app.SimulatePointer(app.MenuLinkCell(window)!.Value, MouseFlags.Button3Pressed);
+
+        var text = string.Join("\n", app.SendMenu.Lines.Select(MarkupText.Plain));
+        await Assert.That(text).Contains("Read").And.Contains("Thread").And.Contains("Clear");
+        app.SendMenu.SimulateKey(new ConsoleKeyInfo('2', ConsoleKey.D2, false, false, false));
+        await Assert.That(wire.Lines).Contains("@mail/thread 400");
+    }
+
+    [Test]
+    public async Task SharpMushsMailSubjectOpensItsMenuOnARightClickInTheWindow()
+    {
+        Console.SetIn(TextReader.Null);
+        var presenter = new MenuPresenter();
+        await using var app = Market(null, out var wire, pointer: presenter);
+        wire.Receive(SharpMushMailRow);
+        app.RenderNextFrame();
+        var cell = app.MenuLinkCell(app.ActiveWindowId())!.Value;
+
+        var items = app.PointerMenu(cell);
+        await Assert.That(items.Select(i => i.Label)).Contains("Read").And.Contains("Thread").And.Contains("Clear");
+        items.First(i => i.Label == "Clear").Run();
+        await Assert.That(wire.Lines).Contains("@mail/clear 412");
+    }
+
+    private static SharpMUTermApp Market(Action<string>? clipboard, out RecordingTelnetSession wire, SharpMUTerm.Core.Configuration.ContentFormat format = SharpMUTerm.Core.Configuration.ContentFormat.Mxp, IPointerPresenter? pointer = null)
     {
         var config = new SharpMUTerm.Core.Configuration.AppConfiguration();
         config.Worlds.Add(new SharpMUTerm.Core.Configuration.WorldDefinition
@@ -157,7 +195,8 @@ public class SendMenuTests
             ContentFormat = format,
             Characters = { new SharpMUTerm.Core.Configuration.CharacterDefinition { Name = "Ann", Logging = new() } },
         });
-        var app = new SharpMUTermApp(config, ClientHost.ForHarness(Headless, new HeadlessConsoleDriver(120, 32), null, null, clipboard));
+        var host = ClientHost.ForHarness(Headless, new HeadlessConsoleDriver(120, 32), null, null, clipboard);
+        var app = new SharpMUTermApp(config, pointer is null ? host : host with { Pointer = pointer });
         var session = new RecordingTelnetSession();
         app.TelnetFactory = _ => session;
         app.DispatchCommand(SharpMUTerm.Core.Commands.CommandIds.Character("Market.Ann"));
