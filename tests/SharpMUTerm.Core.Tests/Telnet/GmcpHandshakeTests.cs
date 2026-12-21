@@ -26,15 +26,17 @@ public class GmcpHandshakeTests
             transport, NullLogger.Instance, new TelnetSessionOptions { GmcpModules = ["IRE.Rift 1"] });
         await session.ConnectAsync();
 
-        var messages = await Eventually(() => GmcpMessages(transport.Sent), m => m.Count >= 2);
+        var messages = await Eventually(() => GmcpMessages(transport.Sent), m => m.Count >= 3);
 
-        await Assert.That(messages.Count).IsEqualTo(2);
+        await Assert.That(messages.Count).IsEqualTo(3);
         await Assert.That(messages[0]).StartsWith("Core.Hello ");
         await Assert.That(messages[0]).Contains("\"SharpMUTerm\"");
         await Assert.That(messages[1]).StartsWith("Core.Supports.Set ");
         await Assert.That(messages[1]).Contains("\"Char 1\"");
         await Assert.That(messages[1]).Contains("\"Room 1\"");
         await Assert.That(messages[1]).Contains("\"IRE.Rift 1\"");
+        await Assert.That(messages[2]).StartsWith("mudstd.frame.support ");
+        await Assert.That(messages[2]).Contains("\"terminal\"");
     }
 
     /// <summary>The handshake is an answer to the server's offer, never a question of the client's own.</summary>
