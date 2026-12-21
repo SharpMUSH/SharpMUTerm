@@ -88,6 +88,36 @@ public class StyledLineCodecTests
     }
 
     [Test]
+    public async Task ASendMenuKeepsEveryCommandAndLabelSoARestoredLineStillHasItsRightClickMenu()
+    {
+        var menu = SpanInteraction.Command("buy lantern", "The lantern", promptOnly: true) with
+        {
+            Choices = [new SendChoice("Buy it", "buy lantern"), new SendChoice("Haggle | %r", "haggle over lantern")],
+        };
+        var line = new StyledLine([new StyledSpan("a lantern", TextStyle.Default, menu), new StyledSpan(" after", TextStyle.Default, SpanInteraction.Command("look"))]);
+
+        var decoded = StyledLineCodec.Decode(StyledLineCodec.Encode(line));
+
+        var restored = decoded.Spans[0].Interaction!;
+        await Assert.That(restored.Target).IsEqualTo("buy lantern");
+        await Assert.That(restored.Hint).IsEqualTo("The lantern");
+        await Assert.That(restored.PromptOnly).IsTrue();
+        await Assert.That(restored.Choices!).IsEquivalentTo(menu.Choices!);
+        await Assert.That(decoded.Spans[1].Interaction).IsEqualTo(SpanInteraction.Command("look"));
+    }
+
+    [Test]
+    public async Task ARecordWrittenBeforeMenusWereKeptReadsAsALinkWithOneCommand()
+    {
+        // A one-command link writes exactly the bytes it always did, so an older record decodes the same.
+        var single = new StyledLine([new StyledSpan("x", TextStyle.Default, SpanInteraction.Command("look", promptOnly: true))]);
+        var bytes = StyledLineCodec.Encode(single);
+
+        await Assert.That(bytes[^1]).IsEqualTo((byte)1);
+        await Assert.That(StyledLineCodec.Decode(bytes).Spans[0].Interaction!.Choices).IsNull();
+    }
+
+    [Test]
     [Arguments("café — naïve")]
     [Arguments("日本語のテキストです")]
     [Arguments("한국어 텍스트")]

@@ -12,6 +12,8 @@ and a release's notes are its section. The procedure is in [`docs/RELEASING.md`]
 - A game that opens text frames over GMCP (the mudstandards.org `mudstd.frame` proposal) gets them as tabs of the
   character's own, the way a capture rule's windows are. The game writes and clears them, closing one tells the game,
   and the game is told each frame's size in rows and columns. Web page and picture frames are declined.
+- In a terminal, right-clicking a game's command link that sends one command now offers it and a copy of the command,
+  as the window's menu does. Links with several commands already offered each of them.
 
 ### Changed
 
@@ -23,6 +25,11 @@ and a release's notes are its section. The procedure is in [`docs/RELEASING.md`]
   row together instead of leaving the closing quote alone there. A run with no space, such as a long URL, still
   breaks where it must.
 - Moved to TelnetNegotiationCore 4.16.0.
+
+### Fixed
+
+- A right-click on a server's link menu (such as SharpMUSH's @mail Read, Thread and Clear) now offers the menu in every character's window. Only the first character's window did before.
+- Output brought back after a restart keeps a command link's menu. It used to keep only the first command.
 
 ## [0.3.11] - 2026-12-07
 

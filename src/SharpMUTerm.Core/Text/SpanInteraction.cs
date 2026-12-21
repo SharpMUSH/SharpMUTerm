@@ -32,7 +32,7 @@ public sealed record SpanInteraction(
     /// <summary>
     /// The commands an MXP <c>&lt;SEND HREF="a|b|c"&gt;</c> offers, in order, with their labels; null for a
     /// span with one command. <see cref="Target"/> is always the first, so a click sends that and a menu
-    /// offers the rest. Not persisted by <see cref="StyledLineCodec"/>: a restored line keeps its first command.
+    /// offers the rest. Kept by <see cref="StyledLineCodec"/>, so a restored line keeps its menu.
     /// </summary>
     public IReadOnlyList<SendChoice>? Choices { get; init; }
 

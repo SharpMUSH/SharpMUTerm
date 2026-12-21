@@ -311,12 +311,13 @@ internal sealed partial class SharpMUTermApp
 
         if (flags.Contains(MouseFlags.Button3Pressed))
         {
-            // A host that draws no menus still gets a server's <SEND> menu, as the client's own chooser.
+            // A host that draws no menus still gets a link's menu (a server's <SEND> menu, or what a
+            // one-command link can do), as the client's own chooser.
             if (_pointer is not { DrawsMenus: true }
                 && TargetAt(point) is { Kind: PointerKind.Link } link
-                && LinkOf(link) is { Payload.Choices: not null } menu)
+                && LinkOf(link) is { } menu)
             {
-                ShowSendMenu(menu.WindowId, menu.Payload);
+                ShowSendMenu(menu.WindowId, menu.Url);
                 return;
             }
 
@@ -534,7 +535,7 @@ internal sealed partial class SharpMUTermApp
                 var span = new PaneRect(box.X + hit.Start, point.Y, hit.Span.EndCol - hit.Span.StartCol, 1);
                 return new PointerTarget(
                     PointerKind.Link, span, PointerShape.Hand, LinkTooltip(windowId, hit.Span.Url),
-                    $"link:{windowId}:{hit.Span.LinkIndex}:{hit.Span.Url}");
+                    LinkKey(windowId, hit.Span.LinkIndex, hit.Span.Url));
             }
         }
 
@@ -655,7 +656,7 @@ internal sealed partial class SharpMUTermApp
 
                 if (target.Kind == PointerKind.Link)
                 {
-                    AddLinkItems(items, target);
+                    AddLinkItems(items, LinkOf(target)!.Value.WindowId, LinkOf(target)!.Value.Url);
                     items.Add(PointerMenuItem.Separator);
                 }
 
@@ -705,13 +706,25 @@ internal sealed partial class SharpMUTermApp
     private static (string WindowId, string Url, LinkPayload Payload)? LinkOf(PointerTarget target)
     {
         var parts = target.Key.Split(':', 4);
-        return parts.Length == 4 && parts[0] == "link" ? (parts[1], parts[3], LinkPayload.Parse(parts[3])) : null;
+        return parts.Length == 4 && parts[0] == "link"
+            ? (Uri.UnescapeDataString(parts[1]), parts[3], LinkPayload.Parse(parts[3]))
+            : null;
     }
 
-    private void AddLinkItems(List<PointerMenuItem> items, PointerTarget target)
+    /// <summary>
+    /// A link target's key. The window id is escaped because ids hold colons (a second character's window is
+    /// <c>char:World.Name</c>, a capture <c>spawn:…</c>), and an unescaped one split the payload off at the wrong colon:
+    /// the menu lost the link's entries in every window but the first character's.
+    /// </summary>
+    private static string LinkKey(string windowId, int linkIndex, string url) =>
+        $"link:{Uri.EscapeDataString(windowId)}:{linkIndex}:{url}";
+
+    /// <summary>
+    /// What a link offers on a right click: each command of a server's menu by its label, else the click's own action
+    /// and a copy of its command or address. One list for the window's menu and the terminal's chooser.
+    /// </summary>
+    private void AddLinkItems(List<PointerMenuItem> items, string windowId, string payload)
     {
-        var parts = target.Key.Split(':', 4);
-        var (windowId, payload) = (parts[1], parts[3]);
         var parsed = LinkPayload.Parse(payload);
         if (parsed.Choices is { } choices)
         {

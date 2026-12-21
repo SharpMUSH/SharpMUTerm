@@ -4031,7 +4031,10 @@ markup (`[bold #rrggbb on #rrggbb]…[/]`, `[[`/`]]` escaping, `[link=url]…[/]
     is first sent to it.
   - **Entities are game data** (`GameDataStore`, under `MXP.`), so the game data view and a gauge's meter read them where
     they read GMCP. `PRIVATE` entities are kept from both.
-  - **A restored line keeps only a menu's first command**: `StyledLineCodec` does not carry `SendChoice`s.
+  - **A restored line keeps its menu**: `StyledLineCodec` carries `SendChoice`s (bit 1 of the interaction's last byte, at most
+    `MaxSendChoices`), so the restore log and the spill bring a `<SEND>` menu back. A right click on any link opens the same
+    entries (`AddLinkItems`) in both hosts: the window's menu, or in a terminal the client's chooser (`ShowSendMenu`), which
+    a one-command link now opens too (what a click does, and the copy).
 - **MSSP is read by the library, not by us — since 2.6.5, and that is the standing example of the
   rule above.** 2.6.0's reader destroyed the protocol's own array notation inside the library:
   `PORT "80" "23" "4201"` arrived as the integer `80234201`, `REFERRAL` (array-only) arrived null,

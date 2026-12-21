@@ -4,8 +4,9 @@ using static SharpMUTerm.Tui.MarkupText;
 namespace SharpMUTerm.Tui;
 
 /// <summary>
-/// An MXP <c>&lt;SEND HREF="a|b|c"&gt;</c> menu. A click sends the first command; a right-click offers them
-/// all — in the window's own menu, and in a terminal, which has none, in this chooser.
+/// A link's right-click menu. An MXP <c>&lt;SEND HREF="a|b|c"&gt;</c> (or Pueblo's <c>xch_cmd</c> link around one)
+/// offers each of its commands, a one-command link what a click does and a copy — in the window's own menu, and in a
+/// terminal, which has none, in this chooser.
 /// </summary>
 internal sealed partial class SharpMUTermApp
 {
@@ -19,65 +20,112 @@ internal sealed partial class SharpMUTermApp
     private void RunSendChoice(string windowId, LinkAction action, string command) =>
         OnLinkClicked(windowId, (action == LinkAction.Prompt ? LinkPayload.PromptScheme : LinkPayload.SendScheme) + command);
 
-    /// <summary>The chooser: the menu's labels, ↑↓ and ⏎, or a digit for one of the first nine.</summary>
-    internal void ShowSendMenu(string windowId, LinkPayload menu)
+    /// <summary>
+    /// The chooser a host without menus gets on a right click over a link: the entries the window's menu lists for it
+    /// (<see cref="AddLinkItems"/>), ↑↓ and ⏎, or a digit for one of the first nine. A server's menu lists each command
+    /// by its label; a one-command link lists what a click does and the copy.
+    /// </summary>
+    internal void ShowSendMenu(string windowId, string url)
     {
-        if (menu.Choices is not { Count: > 0 } choices || AnyOverlayOpen)
+        if (AnyOverlayOpen)
         {
             return;
         }
 
-        _sendMenuSelected = 0;
+        var items = new List<PointerMenuItem>();
+        AddLinkItems(items, windowId, url);
+        var payload = LinkPayload.Parse(url);
+        var entries = items.Where(i => !i.IsSeparator).Select(i => new SendMenuEntry(i.Label, DetailFor(i, payload), i.Run, i.Enabled)).ToList();
+        if (entries.Count == 0)
+        {
+            return;
+        }
+
+        _sendMenuSelected = Math.Max(0, entries.FindIndex(e => e.Enabled));
         var to = WindowSession(windowId) is { } session ? SessionTitle(session) : null;
+        var title = payload.Action switch
+        {
+            LinkAction.Prompt => "Put on the command line",
+            LinkAction.Web => "Link",
+            _ => to is null ? "Send" : $"Send to {Snippet(to)}",
+        };
         _sendMenu.Open(
             "menu",
-            menu.Action == LinkAction.Prompt ? "Put on the command line" : to is null ? "Send" : $"Send to {Snippet(to)}",
-            width => SendMenuLines(choices, _sendMenuSelected, width),
+            title,
+            width => SendMenuLines(entries, _sendMenuSelected, width),
             key =>
             {
                 switch (key.Key)
                 {
                     case ConsoleKey.UpArrow:
-                        _sendMenuSelected = Math.Max(0, _sendMenuSelected - 1);
+                        _sendMenuSelected = Step(entries, _sendMenuSelected, -1);
                         return true;
                     case ConsoleKey.DownArrow:
-                        _sendMenuSelected = Math.Min(choices.Count - 1, _sendMenuSelected + 1);
+                        _sendMenuSelected = Step(entries, _sendMenuSelected, 1);
                         return true;
-                    case ConsoleKey.Enter:
-                        RunSendChoice(windowId, menu.Action, choices[_sendMenuSelected].Command);
+                    case ConsoleKey.Enter when entries[_sendMenuSelected].Enabled:
+                        entries[_sendMenuSelected].Run();
                         return false;
-                    case >= ConsoleKey.D1 and <= ConsoleKey.D9 when key.Key - ConsoleKey.D1 < choices.Count:
-                        RunSendChoice(windowId, menu.Action, choices[key.Key - ConsoleKey.D1].Command);
+                    case >= ConsoleKey.D1 and <= ConsoleKey.D9 when key.Key - ConsoleKey.D1 < entries.Count && entries[key.Key - ConsoleKey.D1].Enabled:
+                        entries[key.Key - ConsoleKey.D1].Run();
                         return false;
                     default:
                         return true;
                 }
             },
-            width: SendMenuLines(choices, 0, int.MaxValue).Max(MarkupText.VisibleLength));
+            width: SendMenuLines(entries, 0, int.MaxValue).Max(MarkupText.VisibleLength));
     }
 
-    internal static List<string> SendMenuLines(IReadOnlyList<SendChoice> choices, int selected, int width)
+    /// <summary>One row of the chooser: what it is called, what it sends or opens when that is not its name, and what it does.</summary>
+    internal sealed record SendMenuEntry(string Label, string? Detail, Action Run, bool Enabled = true);
+
+    /// <summary>The command a row sends, shown beside its label: a menu entry's own, or the link's for the row a click runs.</summary>
+    private static string? DetailFor(PointerMenuItem item, LinkPayload payload)
+    {
+        if (payload.Choices is { } choices)
+        {
+            return choices.FirstOrDefault(c => Snippet(c.Label) == item.Label) is { } choice && choice.Command != choice.Label ? choice.Command : null;
+        }
+
+        return item.Hint == "click" ? payload.Target : null;
+    }
+
+    private static int Step(List<SendMenuEntry> entries, int from, int by)
+    {
+        for (var i = from + by; i >= 0 && i < entries.Count; i += by)
+        {
+            if (entries[i].Enabled)
+            {
+                return i;
+            }
+        }
+
+        return from;
+    }
+
+    internal static List<string> SendMenuLines(IReadOnlyList<SendMenuEntry> entries, int selected, int width)
     {
         var lines = new List<string>();
-        var column = choices.Max(c => Snippet(c.Label).Length) + 2;
-        for (var i = 0; i < choices.Count; i++)
+        var column = entries.Max(e => e.Label.Length) + 2;
+        for (var i = 0; i < entries.Count; i++)
         {
             var key = i < 9 ? $"{i + 1}" : " ";
             var mark = i == selected ? $"[bold {ScreenPalette.Accent}]▸[/]" : " ";
-            var label = Snippet(choices[i].Label);
-            var command = choices[i].Command == choices[i].Label
-                ? string.Empty
-                : $"[{ScreenPalette.Label}]{Escape(Snippet(choices[i].Command))}[/]";
-            lines.Add($"{mark} [{ScreenPalette.Label}]{key}[/] [{(i == selected ? "bold " : string.Empty)}{ScreenPalette.Value}]{Escape(label.PadRight(column))}[/]{command}");
+            var ink = entries[i].Enabled ? ScreenPalette.Value : ScreenPalette.Label;
+            var detail = entries[i].Detail is { } d ? $"[{ScreenPalette.Label}]{Escape(Snippet(d))}[/]" : string.Empty;
+            lines.Add($"{mark} [{ScreenPalette.Label}]{key}[/] [{(i == selected ? "bold " : string.Empty)}{ink}]{Escape(entries[i].Label.PadRight(column))}[/]{detail}");
         }
 
         lines.Add(string.Empty);
-        lines.Add($"[{ScreenPalette.Label}]↑↓ select · ⏎ or a digit sends · Esc cancels[/]");
+        lines.Add($"[{ScreenPalette.Label}]↑↓ select · ⏎ or a digit chooses · Esc cancels[/]");
         return lines;
     }
 
-    /// <summary>The first cell of a <c>&lt;SEND&gt;</c> menu in <paramref name="windowId"/>'s pane, read off the arranged frame; for the demo and tests.</summary>
-    internal System.Drawing.Point? MenuLinkCell(string windowId)
+    /// <summary>
+    /// The first cell of a <c>&lt;SEND&gt;</c> menu in <paramref name="windowId"/>'s pane (of any link, with
+    /// <paramref name="anyLink"/>), read off the arranged frame; for the demo and tests.
+    /// </summary>
+    internal System.Drawing.Point? MenuLinkCell(string windowId, bool anyLink = false)
     {
         var size = _system.ConsoleDriver.ScreenSize;
         for (var y = 0; y < size.Height; y++)
@@ -85,7 +133,7 @@ internal sealed partial class SharpMUTermApp
             for (var x = 0; x < size.Width; x++)
             {
                 var cell = new System.Drawing.Point(x, y);
-                if (TargetAt(cell) is { Kind: PointerKind.Link } target && LinkOf(target) is { Payload.Choices: not null } link && link.WindowId == windowId)
+                if (TargetAt(cell) is { Kind: PointerKind.Link } target && LinkOf(target) is { } link && (anyLink || link.Payload.Choices is not null) && link.WindowId == windowId)
                 {
                     return cell;
                 }

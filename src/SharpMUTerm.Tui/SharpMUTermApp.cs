@@ -1433,7 +1433,7 @@ internal sealed partial class SharpMUTermApp : IAsyncDisposable
             // menu: this is the frame of the terminal's chooser, drawn the same in both hosts.
             if (MenuLinkCell(MainWindowId) is { } cell && TargetAt(cell) is { } target && LinkOf(target) is { } link)
             {
-                ShowSendMenu(link.WindowId, link.Payload);
+                ShowSendMenu(link.WindowId, link.Url);
             }
         }
 
