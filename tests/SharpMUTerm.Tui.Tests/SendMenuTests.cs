@@ -243,6 +243,22 @@ public class SendMenuTests
         await Assert.That(bea.Lines).Contains("@mail/thread 400");
     }
 
+    [Test]
+    public async Task TwoChoicesWithOneLabelEachShowTheirOwnCommand()
+    {
+        Console.SetIn(TextReader.Null);
+        await using var app = Market(null, out var wire);
+        wire.Receive("\u001b[1z<SEND HREF=\"look door|open door\" HINT=\"Door|Act|Act\">door</SEND>");
+        app.RenderNextFrame();
+
+        app.SimulatePointer(app.MenuLinkCell(app.ActiveWindowId())!.Value, MouseFlags.Button3Pressed);
+
+        var rows = app.SendMenu.Lines.Select(MarkupText.Plain).Where(l => l.Contains("Act")).ToArray();
+        await Assert.That(rows.Length).IsEqualTo(2);
+        await Assert.That(rows[0]).Contains("look door");
+        await Assert.That(rows[1]).Contains("open door");
+    }
+
     private static SharpMUTermApp Market(Action<string>? clipboard, out RecordingTelnetSession wire, SharpMUTerm.Core.Configuration.ContentFormat format = SharpMUTerm.Core.Configuration.ContentFormat.Mxp, IPointerPresenter? pointer = null, HostChrome? chrome = null)
     {
         var config = new SharpMUTerm.Core.Configuration.AppConfiguration();

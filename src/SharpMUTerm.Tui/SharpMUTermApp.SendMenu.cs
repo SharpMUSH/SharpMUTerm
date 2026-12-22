@@ -35,7 +35,7 @@ internal sealed partial class SharpMUTermApp
         var items = new List<PointerMenuItem>();
         AddLinkItems(items, windowId, url);
         var payload = LinkPayload.Parse(url);
-        var entries = items.Where(i => !i.IsSeparator).Select(i => new SendMenuEntry(i.Label, DetailFor(i, payload), i.Run, i.Enabled)).ToList();
+        var entries = items.Where(i => !i.IsSeparator).Select((i, index) => new SendMenuEntry(i.Label, DetailFor(i, index, payload), i.Run, i.Enabled)).ToList();
         if (entries.Count == 0)
         {
             return;
@@ -79,12 +79,16 @@ internal sealed partial class SharpMUTermApp
     /// <summary>One row of the chooser: what it is called, what it sends or opens when that is not its name, and what it does.</summary>
     internal sealed record SendMenuEntry(string Label, string? Detail, Action Run, bool Enabled = true);
 
-    /// <summary>The command a row sends, shown beside its label: a menu entry's own, or the link's for the row a click runs.</summary>
-    private static string? DetailFor(PointerMenuItem item, LinkPayload payload)
+    /// <summary>
+    /// The command a row sends, shown beside its label: a menu entry's own, or the link's for the row a click runs. A
+    /// menu's rows are its choices in order (<see cref="AddLinkItems"/>), so a row is paired with its choice by position;
+    /// two choices with one label (or labels cut to the same text) each show their own command.
+    /// </summary>
+    private static string? DetailFor(PointerMenuItem item, int index, LinkPayload payload)
     {
         if (payload.Choices is { } choices)
         {
-            return choices.FirstOrDefault(c => Snippet(c.Label) == item.Label) is { } choice && choice.Command != choice.Label ? choice.Command : null;
+            return index < choices.Count && choices[index] is var choice && choice.Command != choice.Label ? choice.Command : null;
         }
 
         return item.Hint == "click" ? payload.Target : null;
