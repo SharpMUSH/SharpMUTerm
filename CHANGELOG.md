@@ -28,6 +28,8 @@ and a release's notes are its section. The procedure is in [`docs/RELEASING.md`]
 
 ### Fixed
 
+- Ctrl+Shift+Left and Ctrl+Shift+Right select a word at a time in the command line, as in any text field. They did
+  nothing before. Kitty keeps these keys for its own tabs, so there they still never reach the client.
 - A right-click on a server's link menu (such as SharpMUSH's @mail Read, Thread and Clear) now offers the menu in every character's window. Only the first character's window did before.
 - Output brought back after a restart keeps a command link's menu. It used to keep only the first command.
 

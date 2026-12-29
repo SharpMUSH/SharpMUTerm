@@ -271,6 +271,9 @@ internal static class MacroKeys
             Add(key, ctrl: false, alt: false, shift: true, "selects in the command line");
         }
 
+        Add("Left", ctrl: true, alt: false, shift: true, "selects a word in the command line");
+        Add("Right", ctrl: true, alt: false, shift: true, "selects a word in the command line");
+
         Add("A", ctrl: true, alt: false, shift: false, "selects the command line");
         Add("X", ctrl: true, alt: false, shift: false, "cuts the selection");
         Add("E", ctrl: true, alt: false, shift: false, "goes to the end of the line");

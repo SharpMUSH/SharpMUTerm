@@ -56,6 +56,23 @@ public class InputSelectionTests
             .Because("copying is not cutting");
     }
 
+    /// <summary>
+    /// ⌃⇧← reaches the command line through the window's key chain: pane selection takes ⌃← alone, never
+    /// with Shift, so the reported "⌃⇧←/→ does not select words" was the bar declining the chord.
+    /// </summary>
+    [Test]
+    public async Task CtrlShiftLeftSelectsTheLastWordThroughTheKeyChain()
+    {
+        var (app, copied) = App("page Ann=see you at the docks");
+
+        app.SimulateKey(new ConsoleKeyInfo('\0', ConsoleKey.LeftArrow, shift: true, alt: false, control: true));
+        app.SimulateKey(new ConsoleKeyInfo('\0', ConsoleKey.LeftArrow, shift: true, alt: false, control: true));
+        app.SimulateKey(CtrlC);
+
+        await Assert.That(app.InputSelection).IsEqualTo("the docks");
+        await Assert.That(copied).IsEquivalentTo(new[] { "the docks" });
+    }
+
     [Test]
     public async Task DraggingAcrossTheCommandLineSelectsWhatItCrosses()
     {
