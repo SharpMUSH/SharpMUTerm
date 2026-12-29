@@ -299,6 +299,7 @@ internal sealed partial class SettingsWindow : Window
             }
         };
         KeyDown += OnKey;
+        WindowChrome.CloseOnAltF4(this);
         AddHandler(KeyDownEvent, OnUndoKey, RoutingStrategies.Tunnel);
 
         Load(form);

@@ -14,6 +14,14 @@ internal static class WindowHost
     public static ReservedChord Maximise { get; } = new(
         new HostChord(ConsoleKey.Enter, ConsoleModifiers.Alt, "Alt+⏎", "Alt+Enter"), "maximises and restores the window");
 
+    /// <summary>
+    /// ⌥F4 closes the window, as every Windows program does. The main window's close is the quit prompt; a floating
+    /// panel docks; the settings window closes. Taken by the window before any view sees it
+    /// (<see cref="WindowChrome.CloseOnAltF4"/>): a view that claimed it as a key left Windows nothing to close.
+    /// </summary>
+    public static ReservedChord Close { get; } = new(
+        new HostChord(ConsoleKey.F4, ConsoleModifiers.Alt, "Alt+F4", "Alt+F4"), "closes the window");
+
     /// <summary>F11 goes in and out of full screen, as in a browser or Windows Terminal. A macro on F11 is the cost.</summary>
     public static ReservedChord FullScreen { get; } = new(
         new HostChord(ConsoleKey.F11, 0, "F11", "F11"), "goes in and out of full screen");
@@ -50,7 +58,7 @@ internal static class WindowHost
     public static HostKeys Keys { get; } = new()
     {
         Newline = new HostChord(ConsoleKey.Enter, ConsoleModifiers.Control, "Ctrl+⏎", "Ctrl+Enter"),
-        Reserved = [Maximise, FullScreen, WindowedFullScreen, .. Paste, .. Zoom],
+        Reserved = [Maximise, Close, FullScreen, WindowedFullScreen, .. Paste, .. Zoom],
 
         // Avalonia reports the key and its modifiers: ⌃digit, ⌃⇧letter, ⌃Tab and ⌥O arrive as themselves.
         ReportsChordsWhole = true,
