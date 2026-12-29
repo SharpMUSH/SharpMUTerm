@@ -202,6 +202,11 @@ internal sealed class InlineImageHost : IDisposable
         Func<IGraphicsProtocol?> kitty,
         ImageCellSize? cellSize)
     {
+        if (request.MaxRows is { } most)
+        {
+            maxRows = Math.Clamp(most, 1, maxRows);
+        }
+
         var key = $"{presentation}|{availableColumns}|{maxRows}|{cellSize}|{request.Width}|{request.Height}|{request.Url}";
         if (Cached(key) is { } hit)
         {

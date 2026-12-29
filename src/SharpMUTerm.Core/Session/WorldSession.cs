@@ -1222,12 +1222,12 @@ public sealed class WorldSession : IAsyncDisposable
     public event EventHandler<AttentionEventArgs>? AttentionRequested;
 
     /// <summary>
-    /// Marks the plain-text URLs in a line clickable when F7's <c>detect links</c> is on; a no-op
-    /// otherwise. Read here rather than at construction, like the settings around it, so unticking it
+    /// Marks the plain-text URLs in a line clickable when F7's <c>detect links</c> is on, and then any link to a
+    /// picture for drawing when <c>pictures from links</c> is (<see cref="PictureLinks"/>). Read here rather than at construction, like the settings around it, so unticking it
     /// stops the next line rather than the next session.
     /// </summary>
     private StyledLine ApplyLinks(StyledLine line) =>
-        _text?.DetectLinks == false ? line : UrlDetector.ApplyToLine(line);
+        PictureLinks.Apply(_text?.DetectLinks == false ? line : UrlDetector.ApplyToLine(line), _text?.LinkPictureRows ?? 0);
 
     /// <summary>
     /// Substitutes emoji across the whole line when enabled for this world (preserving word

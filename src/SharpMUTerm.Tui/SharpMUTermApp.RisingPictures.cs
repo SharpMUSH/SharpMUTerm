@@ -16,6 +16,7 @@ internal sealed partial class SharpMUTermApp
     /// </summary>
     private bool PicturesRiseIn(StyledLine line, List<int> labels) =>
         _config.Text.InlinePictureRows > 0
+        && labels.All(index => line.Spans[index].Interaction?.Image?.FromLink != true)
         && line.Spans.Where((_, i) => !labels.Contains(i)).Any(span => !string.IsNullOrWhiteSpace(span.Text));
 
     /// <summary>

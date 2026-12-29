@@ -2801,7 +2801,7 @@ internal sealed partial class SharpMUTermApp : IAsyncDisposable
     /// </summary>
     private void AppendDemoLine(string windowId, StyledLine line)
     {
-        var shown = _config.Text.DetectLinks ? UrlDetector.ApplyToLine(line) : line;
+        var shown = PictureLinks.Apply(_config.Text.DetectLinks ? UrlDetector.ApplyToLine(line) : line, _config.Text.LinkPictureRows);
         AppendWindowLine(windowId, shown, StampNow());
     }
 
@@ -4823,8 +4823,9 @@ internal sealed partial class SharpMUTermApp : IAsyncDisposable
 
         // A line that also has cells a server left for a picture is held in pieces around them
         // (PaneLine.Pictures), and rebuilding it from its spans would undo what was drawn there. It keeps
-        // its labels; the picture still goes under it.
-        if (buffer[at].Pictures is not null)
+        // its labels; the picture still goes under it. A link's picture keeps its link's text too: that text is
+        // an address, not a stand-in for the picture.
+        if (buffer[at].Pictures is not null || shown.Line.Spans[span].Interaction?.Image?.FromLink == true)
         {
             InsertImageRows(windowId, anchor, rows);
             return;

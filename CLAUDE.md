@@ -1058,6 +1058,12 @@ fallbacks) for inline images/maps.
     puts the pictures under the line instead. The first cut keeps the line's anchor, `Plain` and stamp; its rows above
     get a blank stamp so the gutter keeps them aligned. A line of only pictures, a box, or a line with reserved cells
     is unchanged.
+  - **A link to a picture can be drawn too** (`PictureLinks`, Core; F7 ▸ `pictures from links, tallest (rows)`,
+    `TextSettings.LinkPictureRows`, 0 = off, the default). A hyperlink span (detected URL or MXP `<A>`) whose http(s) path
+    ends in a picture extension gets an `InlineImageRequest` with `FromLink` and `MaxRows`, applied after `UrlDetector` in
+    `WorldSession.ApplyLinks` and the demo's `AppendDemoLine`. Such a picture always goes under its line, never rises, and
+    keeps the link's text (`PlaceInlinePicture`). **Off by default because a URL is any player's text**, unlike the secure
+    `IMAGE` tag: fetching it tells the link's host the reader's address.
   - **Known and not fixed**: rows are sized to the pane when they arrive and are not re-laid out when it
     narrows, so a later split wraps them; a cell is assumed 8×16 px because the framework owns the input
     stream a `CSI 16 t` reply would arrive on; `ISMAP`/`ALIGN`/`HSPACE`/`VSPACE` are read and ignored.

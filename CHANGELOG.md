@@ -14,6 +14,10 @@ and a release's notes are its section. The procedure is in [`docs/RELEASING.md`]
   and the game is told each frame's size in rows and columns. Web page and picture frames are declined.
 - In a terminal, right-clicking a game's command link that sends one command now offers it and a copy of the command,
   as the window's menu does. Links with several commands already offered each of them.
+- F7 ▸ Links & pictures has `pictures from links, tallest (rows)`: set it above 0 and a link to a `.png`, `.jpg`,
+  `.gif`, `.webp` or `.bmp` picture is drawn under its line, up to that many rows tall, in the terminal and the
+  window. The link stays on its line and clicking the picture opens it. It is off by default, because fetching the
+  picture tells the link's host your address and any player can post a link.
 
 ### Changed
 
