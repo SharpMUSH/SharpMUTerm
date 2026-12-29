@@ -366,7 +366,7 @@ internal sealed class InputBarControl : MultilineEditControl,
     /// <c>CloseActiveWindow</c> claims it as a global shortcut, ahead of any window.
     /// </para>
     /// <para>
-    /// <b>Selection is ⇧←/→ and ⇧Home/End, and a drag or double-click.</b> ⇧↑/↓ are the scrollback keys
+    /// <b>Selection is ⇧←/→ and ⇧Home/End, ⌃⇧←/→ a word at a time, and a drag or double-click.</b> ⇧↑/↓ are the scrollback keys
     /// and are taken before the bar sees them.
     /// </para>
     /// </summary>
@@ -426,6 +426,21 @@ internal sealed class InputBarControl : MultilineEditControl,
                 case ConsoleKey.End:
                     return Claim(key.Key, ConsoleModifiers.Shift);
             }
+        }
+
+        // Ctrl+Shift extends a selection a word at a time: the editor's own word move with Shift held. Ctrl
+        // alone is pane selection and Alt alone is word movement, so this is the one chord left for it. Kitty
+        // keeps ⌃⇧←/→ for its own tabs and never writes them; every other host delivers them.
+        if (key.Modifiers == (ConsoleModifiers.Control | ConsoleModifiers.Shift))
+        {
+            switch (key.Key)
+            {
+                case ConsoleKey.LeftArrow:
+                case ConsoleKey.RightArrow:
+                    return Claim(key.Key, ConsoleModifiers.Control | ConsoleModifiers.Shift);
+            }
+
+            return false;
         }
 
         if (key.Modifiers == ConsoleModifiers.Control)

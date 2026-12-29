@@ -210,6 +210,25 @@ public class InputBarKeyTests
         await Assert.That(bar.Text).IsEqualTo("look");
     }
 
+    /// <summary>⌃⇧←/→ select a word at a time, as in any text field, and extend what is already selected.</summary>
+    [Test]
+    public async Task CtrlShiftArrowsSelectAWordAtATime()
+    {
+        var bar = Bar();
+        Type(bar, "say hello there");
+
+        var claimed = bar.ProcessKey(Chord(ConsoleKey.LeftArrow, ctrl: true, shift: true));
+        await Assert.That(claimed).IsTrue();
+        await Assert.That(bar.GetSelectedText()).IsEqualTo("there");
+
+        bar.ProcessKey(Chord(ConsoleKey.LeftArrow, ctrl: true, shift: true));
+        await Assert.That(bar.GetSelectedText()).IsEqualTo("hello there");
+
+        bar.ProcessKey(Chord(ConsoleKey.RightArrow, ctrl: true, shift: true));
+        await Assert.That(bar.GetSelectedText()).IsEqualTo("there");
+        await Assert.That(bar.Text).IsEqualTo("say hello there");
+    }
+
     /// <summary>
     /// Shift alone, exactly. Alt+Shift+← is the pane resize, and a selection arm that took it would be the
     /// swallowed-chord defect this key table has paid for before.
