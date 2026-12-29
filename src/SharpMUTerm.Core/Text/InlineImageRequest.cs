@@ -86,4 +86,13 @@ public sealed record InlineImageRequest(
     /// the picture keeps what is beside it in place; drawn under the line, it would break the box apart.
     /// </summary>
     public bool Reserved { get; init; }
+
+    /// <summary>
+    /// The picture is what a link points at (<see cref="PictureLinks"/>), not a tag the world wrote: it is drawn
+    /// under its line and the link's text stays, since that text is the address the reader may want to read or copy.
+    /// </summary>
+    public bool FromLink { get; init; }
+
+    /// <summary>The tallest the picture may be drawn, in rows; null for the host's own limit.</summary>
+    public int? MaxRows { get; init; }
 }

@@ -207,6 +207,14 @@ public sealed class TextSettings
     /// </summary>
     public int InlinePictureRows { get; set; } = DefaultInlinePictureRows;
 
+    /// <summary>
+    /// How tall the picture a link points at is drawn under its line, in rows of text (F7 ▸ LINKS &amp; PICTURES,
+    /// <c>pictures from links</c>); 0, the default, draws none. A link to a <c>.png</c>, <c>.jpg</c>, <c>.gif</c>,
+    /// <c>.webp</c> or <c>.bmp</c> is fetched when it arrives and its text stays clickable. Off by default because any
+    /// player can post a link, and fetching it tells that host the reader's address. Read when a line arrives.
+    /// </summary>
+    public int LinkPictureRows { get; set; }
+
     /// <summary>What <see cref="InlinePictureRows"/> starts at: an emoji a row taller than the text around it.</summary>
     public const int DefaultInlinePictureRows = 2;
 
