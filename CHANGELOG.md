@@ -7,6 +7,24 @@ and a release's notes are its section. The procedure is in [`docs/RELEASING.md`]
 
 ## [Unreleased]
 
+## [0.3.15] - 2026-12-29
+
+### Fixed
+
+- Ctrl+Shift+Left and Ctrl+Shift+Right select a word at a time in the command line, as in any text field. They did
+  nothing before. Kitty keeps these keys for its own tabs, so there they still never reach the client.
+
+## [0.3.14] - 2026-12-29
+
+### Added
+
+- F7 ▸ Links & pictures has `pictures from links, tallest (rows)`: set it above 0 and a link to a `.png`, `.jpg`,
+  `.gif`, `.webp` or `.bmp` picture is drawn under its line, up to that many rows tall, in the terminal and the
+  window. The link stays on its line and clicking the picture opens it. It is off by default, because fetching the
+  picture tells the link's host your address and any player can post a link.
+
+## [0.3.13] - 2026-12-22
+
 ### Added
 
 - A game that opens text frames over GMCP (the mudstandards.org `mudstd.frame` proposal) gets them as tabs of the
@@ -14,10 +32,17 @@ and a release's notes are its section. The procedure is in [`docs/RELEASING.md`]
   and the game is told each frame's size in rows and columns. Web page and picture frames are declined.
 - In a terminal, right-clicking a game's command link that sends one command now offers it and a copy of the command,
   as the window's menu does. Links with several commands already offered each of them.
-- F7 ▸ Links & pictures has `pictures from links, tallest (rows)`: set it above 0 and a link to a `.png`, `.jpg`,
-  `.gif`, `.webp` or `.bmp` picture is drawn under its line, up to that many rows tall, in the terminal and the
-  window. The link stays on its line and clicking the picture opens it. It is off by default, because fetching the
-  picture tells the link's host your address and any player can post a link.
+
+### Changed
+
+- Moved to TelnetNegotiationCore 4.16.0.
+
+### Fixed
+
+- A right-click on a server's link menu (such as SharpMUSH's @mail Read, Thread and Clear) now offers the menu in every character's window. Only the first character's window did before.
+- Output brought back after a restart keeps a command link's menu. It used to keep only the first command.
+
+## [0.3.12] - 2026-12-19
 
 ### Changed
 
@@ -28,14 +53,6 @@ and a release's notes are its section. The procedure is in [`docs/RELEASING.md`]
 - Long lines of output wrap at spaces, so a word stays with the punctuation around it: `time."` moves to the next
   row together instead of leaving the closing quote alone there. A run with no space, such as a long URL, still
   breaks where it must.
-- Moved to TelnetNegotiationCore 4.16.0.
-
-### Fixed
-
-- Ctrl+Shift+Left and Ctrl+Shift+Right select a word at a time in the command line, as in any text field. They did
-  nothing before. Kitty keeps these keys for its own tabs, so there they still never reach the client.
-- A right-click on a server's link menu (such as SharpMUSH's @mail Read, Thread and Clear) now offers the menu in every character's window. Only the first character's window did before.
-- Output brought back after a restart keeps a command link's menu. It used to keep only the first command.
 
 ## [0.3.11] - 2026-12-07
 
