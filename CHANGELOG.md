@@ -9,6 +9,11 @@ and a release's notes are its section. The procedure is in [`docs/RELEASING.md`]
 
 ### Fixed
 
+- Alt+Space opens the window menu (move, size, minimise, close) in the window on Windows. It used to reach the
+  client as a key and open nothing.
+
+### Fixed
+
 - Alt+F4 closes the window on Windows. In the main window it asks before quitting, as the close button does; in
   a floating panel it docks the panel, and in the settings window it closes it. It used to reach the client as a key
   and close nothing.

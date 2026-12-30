@@ -577,6 +577,14 @@ internal sealed class TerminalView : Control
             return;
         }
 
+        // ⌥Space is the platform's window menu. Left unhandled, so the platform's default handling opens it; the space a
+        // platform may send after it is not typed.
+        if (mapped is { } menu && WindowHost.WindowMenu.Chord.Matches(menu))
+        {
+            _swallowText = ' ';
+            return;
+        }
+
         if (mapped is { } screen && WindowModeFor(screen) is { } mode)
         {
             ToggleMode(mode);
