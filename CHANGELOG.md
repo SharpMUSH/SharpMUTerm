@@ -7,6 +7,13 @@ and a release's notes are its section. The procedure is in [`docs/RELEASING.md`]
 
 ## [Unreleased]
 
+### Added
+
+- The pose composer (the docked COMPOSE panel) can get a spelling dictionary. With none installed, which on Windows is
+  always, Alt+W in the panel (or the window's "no dictionary · get one" chip) offers the same download as F1, and once it
+  is in every open composer marks misspelt words at once. The panel's header names the dictionary in use, or says there
+  is none, where the row has room.
+
 ### Fixed
 
 - Alt+Space opens the window menu (move, size, minimise, close) in the window on Windows. It used to reach the

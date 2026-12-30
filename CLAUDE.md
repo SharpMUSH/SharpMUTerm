@@ -958,8 +958,9 @@ fallbacks) for inline images/maps.
     `Func<SpellChecker?>` that is null by default, so a test and a snapshot read none and their header says
     `no dictionary`. A MOO edit is not checked (its buffer is code as often as prose). `%`-codes, a word
     before `(`, and any word with a digit or an inner capital are skipped. ⌥W appends to
-    `dictionaries/user-words.txt`. With no dictionary F1's header reads `no dictionary · ⌥W gets one` (the docked panel
-    says only `no dictionary`), and the window's chip is a button (`ComposerView.DictionaryChip`) that opens the same
+    `dictionaries/user-words.txt`. With no dictionary F1's header reads `no dictionary · ⌥W gets one` (the docked panel's
+    `no dictionary`, given up before its length cell, and its key row's `⌥W get a dictionary`), and the window's chip is a
+    button (F1's, and the docked panel's while it holds the keyboard) (`ComposerView.DictionaryChip`) that opens the same
     offer through `ComposerSession.GetDictionary`. **A command token is skipped** (one starting `+ @ & /`, up to its first `=`), and so
     is **every name the client knows** (`SpellChecker.KnowNames`: configured worlds and characters, each session's
     `CompletionIndex.Names()`), refreshed each time F1 opens and held for the run, never written to disk.

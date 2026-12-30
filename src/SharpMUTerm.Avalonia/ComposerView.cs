@@ -676,9 +676,10 @@ internal sealed class ComposerView : Border, IEdgeRules
                 }
             };
             _chips.Children.Add(escaping);
-            if (model.Armed && model.Dictionary is { } named)
+            if (model.Armed)
             {
-                _chips.Children.Add(OutlinedChip(named, Dim));
+                // The dictionary in use, or, with none, a chip that offers one (Alt+W), as F1's header does.
+                _chips.Children.Add(model.Dictionary is { } named ? OutlinedChip(named, Dim) : DictionaryChip(ui - 1.5));
             }
 
             _count.IsVisible = false;
@@ -793,7 +794,7 @@ internal sealed class ComposerView : Border, IEdgeRules
     /// <summary>
     /// The header's chip while no dictionary marks the post: a button for the offer ⌥W opens
     /// (<see cref="ComposerSession.GetDictionary"/>), so the state names its own way out. Where the session cannot offer
-    /// one (the docked panel, a MOO edit) it is the plain dim chip it always was. Internal for tests.
+    /// one (a MOO edit) it is the plain dim chip it always was. Internal for tests.
     /// </summary>
     internal Border DictionaryChip(double size)
     {

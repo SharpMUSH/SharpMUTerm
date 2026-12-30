@@ -137,6 +137,28 @@ public class ComposerModelTests
     }
 
     /// <summary>
+    /// The pose composer offers a dictionary as F1 does: with none, its key row names ⌥W's way to one and its session can
+    /// open the offer while it holds the keyboard; idle, or with a dictionary, it cannot.
+    /// </summary>
+    [Test]
+    public async Task ADockedComposerWithNoDictionaryOffersOne()
+    {
+        ComposerModel Docked(bool armed, SpellChecker? spelling) =>
+            ComposerModel.Create(ComposerPlace.Docked, "Ann", "wrold", ComposeEscaping.AsTyped, null, spelling, canSend: true, armed: armed, revision: 1);
+
+        var none = Docked(armed: true, spelling: null);
+        await Assert.That(none.Keys.Single(k => k.Key == "⌥W").Label).IsEqualTo(ComposerModel.GetDictionary);
+        await Assert.That(new ComposerSession(none, null, new ComposerCallbacks()).CanGetDictionary).IsTrue();
+        await Assert.That(new ComposerSession(Docked(armed: false, null), null, new ComposerCallbacks()).CanGetDictionary).IsFalse();
+
+        var spelling = Dictionary();
+        var some = Docked(armed: true, spelling);
+        await Assert.That(some.Keys.Single(k => k.Key == "⌥W").Label).IsEqualTo("add word");
+        await Assert.That(some.Marks).IsEquivalentTo(new[] { new SpellRange(0, 5) });
+        await Assert.That(new ComposerSession(some, () => spelling, new ComposerCallbacks()).CanGetDictionary).IsFalse();
+    }
+
+    /// <summary>
     /// The command field: what ⌃S sends is the command in front of the built text, the length cell counts that line, the
     /// docked header names the post by the command, and two models differing only in it are different models.
     /// </summary>
