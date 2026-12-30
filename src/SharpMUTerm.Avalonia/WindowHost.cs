@@ -22,6 +22,14 @@ internal static class WindowHost
     public static ReservedChord Close { get; } = new(
         new HostChord(ConsoleKey.F4, ConsoleModifiers.Alt, "Alt+F4", "Alt+F4"), "closes the window");
 
+    /// <summary>
+    /// ⌥Space opens the window menu (move, size, minimise, close), as in every Windows program. The view leaves it
+    /// unhandled (<see cref="TerminalView"/>), so the platform's default handling opens the menu; a handled key never
+    /// reaches it. Where the window manager has no such menu, nothing happens.
+    /// </summary>
+    public static ReservedChord WindowMenu { get; } = new(
+        new HostChord(ConsoleKey.Spacebar, ConsoleModifiers.Alt, "Alt+Space", "Alt+Space"), "opens the window menu");
+
     /// <summary>F11 goes in and out of full screen, as in a browser or Windows Terminal. A macro on F11 is the cost.</summary>
     public static ReservedChord FullScreen { get; } = new(
         new HostChord(ConsoleKey.F11, 0, "F11", "F11"), "goes in and out of full screen");
@@ -58,7 +66,7 @@ internal static class WindowHost
     public static HostKeys Keys { get; } = new()
     {
         Newline = new HostChord(ConsoleKey.Enter, ConsoleModifiers.Control, "Ctrl+⏎", "Ctrl+Enter"),
-        Reserved = [Maximise, Close, FullScreen, WindowedFullScreen, .. Paste, .. Zoom],
+        Reserved = [Maximise, Close, WindowMenu, FullScreen, WindowedFullScreen, .. Paste, .. Zoom],
 
         // Avalonia reports the key and its modifiers: ⌃digit, ⌃⇧letter, ⌃Tab and ⌥O arrive as themselves.
         ReportsChordsWhole = true,
