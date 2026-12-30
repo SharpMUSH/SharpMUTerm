@@ -247,6 +247,7 @@ internal sealed class MainWindow : Window
             Dispatcher.UIThread.Post(StartClient, DispatcherPriority.Background);
         };
         Closing += OnClosing;
+        WindowChrome.CloseOnAltF4(this);
     }
 
     /// <summary>

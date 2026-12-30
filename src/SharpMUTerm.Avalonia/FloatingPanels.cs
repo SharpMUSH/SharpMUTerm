@@ -200,6 +200,7 @@ internal sealed class FloatingPanelWindow : Window
     {
         _view = view;
         view.AttachZoomKeys(this);
+        WindowChrome.CloseOnAltF4(this);
         Panel = panel;
         NativeTokens.ApplyTextRendering(this);
         AppIcon.Apply(this);
