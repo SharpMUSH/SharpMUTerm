@@ -7,8 +7,6 @@ and a release's notes are its section. The procedure is in [`docs/RELEASING.md`]
 
 ## [Unreleased]
 
-## [0.3.16] - 2026-12-29
-
 ### Fixed
 
 - Alt+F4 closes the window on Windows. In the main window it asks before quitting, as the close button does; in
