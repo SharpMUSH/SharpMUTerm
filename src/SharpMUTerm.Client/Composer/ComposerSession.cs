@@ -171,8 +171,12 @@ public sealed class ComposerSession
         }
     }
 
-    /// <summary>Whether ⌥W here offers a dictionary: F1 writing a post, with none marking it.</summary>
-    public bool CanGetDictionary => Model is { Edit: null, Dictionary: null, Place: ComposerPlace.FullScreen };
+    /// <summary>
+    /// Whether ⌥W here offers a dictionary: a post being written, with none marking it — F1, or a docked composer that
+    /// holds the keyboard.
+    /// </summary>
+    public bool CanGetDictionary => Model is { Edit: null, Dictionary: null } model
+        && (model.Place == ComposerPlace.FullScreen || model.Armed);
 
     /// <summary>The host's: ⌥W with no dictionary.</summary>
     public void GetDictionary()

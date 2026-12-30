@@ -323,6 +323,7 @@ internal sealed partial class SharpMUTermApp
                 ToggleEscaping = () => OnUiThread(composer.ToggleEscaping),
                 TogglePreview = () => OnUiThread(() => PreviewDocked(composer)),
                 AddWord = word => OnUiThread(() => AddComposerWord(word)),
+                GetDictionary = () => OnUiThread(OfferDictionary),
                 Release = () => OnUiThread(() =>
                 {
                     if (ReferenceEquals(ArmedComposer(), composer))

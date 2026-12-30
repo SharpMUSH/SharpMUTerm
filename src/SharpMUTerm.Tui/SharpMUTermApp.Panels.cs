@@ -496,10 +496,22 @@ internal sealed partial class SharpMUTermApp
         var armed = ArmedComposer();
 
         // The dictionary is opened the first time a docked composer takes the keyboard, as F1 opens it on its first
-        // opening: a client that never writes a post reads none.
-        if (armed is { Spelling: null } && ComposerSpelling() is { } checker)
+        // opening: a client that never writes a post reads none. Once open it marks every docked composer, so a draft
+        // left in another character's panel is marked too.
+        if (armed is { Spelling: null })
         {
-            armed.UseSpelling(checker, _screens.Colour(ScreenPalette.Warn));
+            ComposerSpelling();
+        }
+
+        if (_composerSpelling is { } checker)
+        {
+            foreach (var composer in _dockedComposers.Values)
+            {
+                if (composer.Spelling is null)
+                {
+                    composer.UseSpelling(checker, _screens.Colour(ScreenPalette.Warn));
+                }
+            }
         }
 
         foreach (var composer in _dockedComposers.Values)
@@ -642,10 +654,19 @@ internal sealed partial class SharpMUTermApp
             return null;
         }
 
-        if (alt && key.Key == ConsoleKey.W && composer.Spelling is not null)
+        if (alt && key.Key == ConsoleKey.W)
         {
+            // With a dictionary ⌥W adds the word at the caret; with none it offers one, as F1's ⌥W does.
             e.Handled = true;
-            AddDockedWordAtCaret(composer);
+            if (composer.Spelling is not null)
+            {
+                AddDockedWordAtCaret(composer);
+            }
+            else
+            {
+                OfferDictionary();
+            }
+
             return null;
         }
 

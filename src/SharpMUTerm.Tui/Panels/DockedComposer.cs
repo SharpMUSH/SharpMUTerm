@@ -336,6 +336,9 @@ internal sealed class DockedComposer
     /// <summary>The pane's width, which picks the key row's long or short form.</summary>
     private int _width;
 
+    /// <summary>What the header says while no dictionary marks the post.</summary>
+    internal const string NoDictionary = "no dictionary";
+
     /// <summary>Re-describes the composer and draws the model.</summary>
     internal void Redraw()
     {
@@ -352,6 +355,10 @@ internal sealed class DockedComposer
     internal void Render(ComposerModel model)
     {
         var verb = model.HeadingVerb;
+
+        // Which dictionary marks the post, or that none does, while it is being written, as F1's header says. It is the
+        // first thing given up: only where the row still has the length cell beside it.
+        var spelling = model.Armed ? $"  {Escape(model.Dictionary ?? NoDictionary)}" : string.Empty;
         if (_heading is { } band)
         {
             var bandMode = model.Escaping == ComposeEscaping.Literal ? $"[{band.Accent}]literal[/]" : "as typed";
@@ -359,7 +366,15 @@ internal sealed class DockedComposer
             var lead = model.Armed ? $"[{band.Accent}]▌[/]" : null;
             var chars = ComposerModel.CharactersLabel(model.Characters);
             var close = $"[link={CloseLink}]×[/]";
-            _header.SetContent(new List<string> { HeadingBand.Row("COMPOSE", rest, chars, _width > 0 ? _width : VisibleLength(rest) + 11, band, lead, close) });
+            var width = _width > 0 ? _width : VisibleLength(rest + spelling) + 11;
+
+            // The band's row is two margins and the close button's two cells less, and keeps two between its halves.
+            if (spelling.Length > 0 && VisibleLength("COMPOSE" + rest + spelling) + VisibleLength(chars) + 2 <= width - 4)
+            {
+                rest += spelling;
+            }
+
+            _header.SetContent(new List<string> { HeadingBand.Row("COMPOSE", rest, chars, width, band, lead, close) });
             RenderFooter(model);
             return;
         }
@@ -371,6 +386,11 @@ internal sealed class DockedComposer
         // The length cell at the right edge, as F1 has it; the title gives way first, and a pane too narrow for both
         // keeps the title.
         var length = $"[dim]{ComposerModel.CharactersLabel(model.Characters)}[/] [link={CloseLink}]×[/] ";
+        if (spelling.Length > 0 && (_width <= 0 || _width >= VisibleLength(title + spelling) + VisibleLength(length) + 2))
+        {
+            title += $"[dim]{spelling}[/]";
+        }
+
         _header.SetContent(new List<string>
         {
             _width <= 0 ? $"{title}  {length}"
@@ -384,15 +404,18 @@ internal sealed class DockedComposer
 
     /// <summary>
     /// The key row under the editor, laddered (<see cref="KeyLadder"/>) to the pane: long labels, then short ones, then
-    /// ⌥W, ⇥, ⌥L and F1 given up in that order; ⌃S and Esc stay. It was cut at the edge (<c>Esc back ·…</c>) at 80 columns.
+    /// ⌥W, ⇥, ⌥L and F1 given up in that order (⇥, ⌥L, ⌥W, F1 while ⌥W offers a dictionary); ⌃S and Esc stay. It was cut at the edge (<c>Esc back ·…</c>) at 80 columns.
     /// </summary>
     private void RenderFooter(ComposerModel model)
     {
+        // With no dictionary ⌥W is the way to one, and outlasts ⌥L (whose mode the header names anyway); adding a word
+        // is the first thing given up.
+        var offers = model.Dictionary is null;
         var keys = model.Keys.Select(k => new LadderKey(k.Key, k.Label, k.Short, k.Key switch
         {
-            "⌥W" => 1,
-            "⇥" => 2,
-            "⌥L" => 3,
+            "⌥W" => offers ? 3 : 1,
+            "⇥" => offers ? 1 : 2,
+            "⌥L" => offers ? 2 : 3,
             "F1" => 4,
             _ => LadderKey.Keep,
         })).ToList();

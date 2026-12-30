@@ -266,8 +266,9 @@ internal sealed partial class SharpMUTermApp
     }
 
     /// <summary>
-    /// F1's ⌥W with no dictionary (in either host) and ⌃P ▸ Get a spelling dictionary: F1 closes, keeping its draft, and
-    /// the offer opens; F1 comes back when the offer closes. Nothing is fetched here.
+    /// F1's or a docked composer's ⌥W with no dictionary (in either host) and ⌃P ▸ Get a spelling dictionary: F1 closes,
+    /// keeping its draft, and the offer opens; F1 comes back when the offer closes (a docked composer stays where it is).
+    /// Nothing is fetched here.
     /// </summary>
     internal void OfferDictionary()
     {
@@ -388,9 +389,27 @@ internal sealed partial class SharpMUTermApp
                 }
 
                 ForgetComposerSpelling();
-                Notice($"{source.Name} is installed · F1 checks spelling with it", MessageSeverity.Info, source: SharpMUTerm.Client.Chrome.NoticeModel.Sources.Spelling);
+                MarkDockedComposersWithNewDictionary();
+                Notice($"{source.Name} is installed · the composer checks spelling with it", MessageSeverity.Info, source: SharpMUTerm.Client.Chrome.NoticeModel.Sources.Spelling);
             });
         });
+    }
+
+    /// <summary>
+    /// A dictionary has just been installed: every docked composer is marked with it now, the one being written in
+    /// included, rather than at its next arming. With no docked composer nothing is opened (F1 opens it when it opens).
+    /// </summary>
+    private void MarkDockedComposersWithNewDictionary()
+    {
+        if (_dockedComposers.Count == 0 || ComposerSpelling() is not { } checker)
+        {
+            return;
+        }
+
+        foreach (var composer in _dockedComposers.Values)
+        {
+            composer.UseSpelling(checker, _screens.Colour(ScreenPalette.Warn));
+        }
     }
 
     /// <summary>Drops the dictionary the composer opened (or found missing), so the next F1 looks again.</summary>

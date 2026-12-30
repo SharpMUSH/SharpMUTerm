@@ -277,10 +277,9 @@ public sealed record ComposerModel(
             }
 
             var docked = new List<ComposerKey> { new("⌃S", "send"), new("⌥L", "literal") };
-            if (dictionary)
-            {
-                docked.Add(new("⌥W", "add word", "word"));
-            }
+
+            // With no dictionary, ⌥W is the way to one here too: the offer F1 opens, never a download on its own.
+            docked.Add(dictionary ? new("⌥W", "add word", "word") : new("⌥W", GetDictionary, "dictionary"));
 
             docked.Add(new("F1", "full screen", "full"));
             docked.Add(new("Esc", "command line", "back"));
