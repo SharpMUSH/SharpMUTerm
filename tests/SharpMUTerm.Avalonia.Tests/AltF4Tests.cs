@@ -35,12 +35,13 @@ public class AltF4Tests
             window.Show();
             view.Focus();
             window.KeyPressQwerty(PhysicalKey.F4, RawInputModifiers.Alt);
-            if (!wasClosed)
+            var closedByKey = wasClosed;
+            if (!closedByKey)
             {
                 window.Close();
             }
 
-            return (wasClosed, seen);
+            return (closedByKey, seen);
         }, CancellationToken.None);
 
         await Assert.That(closed).IsTrue();
