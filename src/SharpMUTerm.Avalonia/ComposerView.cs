@@ -905,8 +905,13 @@ internal sealed class ComposerView : Border, IEdgeRules
 
         if (e.Key == Key.W && mods == KeyModifiers.Alt)
         {
-            // ⌥W is a word of the text; in the command field it does nothing.
+            // ⌥W adds a word of the text, so in the command field it adds nothing; with no dictionary it still offers one.
             e.Handled = true;
+            if (_session is { CanGetDictionary: true } session)
+            {
+                session.GetDictionary();
+            }
+
             return;
         }
 

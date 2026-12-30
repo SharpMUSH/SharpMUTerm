@@ -196,6 +196,22 @@ public class NativeComposerTests
         await Assert.That(offered).IsTrue();
     }
 
+    /// <summary>With no dictionary, ⌥W in the command field opens the offer too, as it does in the text.</summary>
+    [Test]
+    public async Task WithNoDictionaryAltWInTheCommandFieldOpensTheOffer()
+    {
+        var offered = await Run(rig =>
+        {
+            var box = OpenF1(rig).Composer.CommandBox;
+            box.Focus();
+            box.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.W, KeyModifiers = KeyModifiers.Alt, Source = box });
+            Drain();
+            return rig.App.DictionaryOfferOpen;
+        });
+
+        await Assert.That(offered).IsTrue();
+    }
+
     [Test]
     [Arguments("+pose waves\nand sits", false)]
     [Arguments("+bbpost 1=Title\n\nFirst, 50% [done].\n", true)]
